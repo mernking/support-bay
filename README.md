@@ -1,0 +1,33 @@
+# SupportBay
+
+An open-source donation/support platform (similar to Ko-fi / Buy Me a Coffee) powered by [Whop](https://whop.com) as the payment processor.
+
+## Features
+- Public creator profiles (`/u/[username]`) with funding goals
+- One-time donations and recurring memberships via Whop
+- Creator dashboard at `/dashboard/*`
+- Supporter messages, embeds, analytics
+
+## Stack
+- Next.js 16 (App Router) + TypeScript + Tailwind
+- PostgreSQL + Drizzle ORM
+- NextAuth (credentials)
+- Whop SDK
+
+## Setup
+1. Copy `.env.example` to `.env.local` and fill values.
+2. `pnpm install`
+3. `pnpm drizzle-kit push` (apply schema)
+4. `pnpm dev`
+
+## Environment Variables
+- `DATABASE_URL`
+- `NEXTAUTH_SECRET`, `NEXTAUTH_URL`
+- `WHOP_API_KEY`, `WHOP_WEBHOOK_SECRET`, `WHOP_COMPANY_ID`, `WHOP_ENVIRONMENT`
+- `NEXT_PUBLIC_APP_URL`
+
+## Security
+See security headers in `next.config.ts`. All payment data handled by Whop; we never store card data.
+
+## License
+MIT
