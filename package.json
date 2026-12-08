@@ -6,9 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push"
   },
   "dependencies": {
+    "@next/env": "16.5.0",
     "@whop/sdk": "^2.8.1",
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",

@@ -15,9 +15,9 @@ An open-source donation/support platform (similar to Ko-fi / Buy Me a Coffee) po
 - Whop SDK
 
 ## Setup
-1. Copy `.env.example` to `.env.local` and fill values.
+1. Copy `.env.example` to `.env.local` and fill in every value, especially `DATABASE_URL` with a reachable PostgreSQL connection string.
 2. `pnpm install`
-3. `pnpm drizzle-kit push` (apply schema)
+3. `pnpm db:generate` then `pnpm db:migrate` (create and apply the database schema)
 4. `pnpm dev`
 
 ## Environment Variables

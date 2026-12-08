@@ -30,7 +30,22 @@ export default function SignupPage() {
       <h1 className="text-2xl font-bold">Create account</h1>
       <form onSubmit={submit} className="mt-6 space-y-4">
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" className="w-full border rounded px-3 py-2" required />
-        <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username (for your page)" className="w-full border rounded px-3 py-2" required />
+        <div>
+          <input
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder="Username (for your page)"
+            className="w-full border rounded px-3 py-2"
+            required
+            minLength={3}
+            maxLength={50}
+            pattern="[a-zA-Z0-9_-]+"
+            title="Use 3–50 letters, numbers, hyphens, or underscores."
+            autoCapitalize="none"
+            autoCorrect="off"
+          />
+          <p className="mt-1 text-xs text-gray-500">Your page address: supportbay.com/u/{username.trim().toLowerCase() || "username"}. Use 3–50 letters, numbers, hyphens, or underscores.</p>
+        </div>
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" className="w-full border rounded px-3 py-2" required />
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className="w-full border rounded px-3 py-2" required minLength={8} />
         {error && <p className="text-red-500 text-sm">{error}</p>}
