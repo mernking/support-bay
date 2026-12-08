@@ -4,6 +4,8 @@ import { donations, memberships } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 
+const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
 export default async function AnalyticsPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
@@ -12,51 +14,44 @@ export default async function AnalyticsPage() {
     db.select().from(donations).where(eq(donations.creatorId, session.user.id)).orderBy(desc(donations.createdAt)),
     db.select().from(memberships).where(eq(memberships.creatorId, session.user.id)),
   ]);
-  const paidDonations = allDonations.filter((donation) => donation.status === "completed");
-  const total = paidDonations.reduce((sum, donation) => sum + donation.amountCents, 0);
+  const completed = allDonations.filter((donation) => donation.status === "completed");
+  const total = completed.reduce((sum, donation) => sum + donation.amountCents, 0);
   const activeMemberships = allMemberships.filter((membership) => membership.status === "active");
-  const supporters = new Set(paidDonations.map((donation) => donation.supporterEmail).filter(Boolean)).size;
+  const supporters = new Set(completed.map((donation) => donation.supporterEmail).filter(Boolean)).size;
   const monthly = Array.from({ length: 6 }, (_, index) => {
     const date = new Date();
     date.setDate(1);
     date.setMonth(date.getMonth() - (5 - index));
     const next = new Date(date.getFullYear(), date.getMonth() + 1, 1);
-    const amount = paidDonations.filter((donation) => donation.createdAt >= date && donation.createdAt < next)
+    const amount = completed.filter((donation) => donation.createdAt >= date && donation.createdAt < next)
       .reduce((sum, donation) => sum + donation.amountCents, 0);
     return { label: date.toLocaleDateString("en", { month: "short" }), amount };
   });
   const maxMonthly = Math.max(...monthly.map((month) => month.amount), 1);
 
   return (
-    <main className="max-w-4xl mx-auto px-4 py-8">
-      <p className="text-sm text-gray-500">Your creator page</p>
-      <h1 className="text-2xl font-bold mt-1">Analytics</h1>
-      <p className="text-sm text-gray-500 mt-2">A look at the support your community has sent your way.</p>
-
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-7">
-        <article className="border rounded-xl p-5"><p className="text-sm text-gray-500">Total support</p><p className="text-2xl font-bold mt-2">${(total / 100).toFixed(2)}</p></article>
-        <article className="border rounded-xl p-5"><p className="text-sm text-gray-500">Unique supporters</p><p className="text-2xl font-bold mt-2">{supporters}</p></article>
-        <article className="border rounded-xl p-5"><p className="text-sm text-gray-500">Active memberships</p><p className="text-2xl font-bold mt-2">{activeMemberships.length}</p></article>
+    <div className="dash-page">
+      <div className="dash-heading"><div><p className="dash-overline">Your creator space</p><h1 className="dash-title">Analytics</h1><p className="dash-summary">A closer look at the support your community has sent your way.</p></div></div>
+      <section className="dash-stat-grid" aria-label="Support statistics">
+        <article className="dash-stat"><p className="dash-stat-label">Total support</p><p className="dash-stat-value">{money(total)}</p><p className="dash-stat-note">Completed one-time support</p></article>
+        <article className="dash-stat"><p className="dash-stat-label">Unique supporters</p><p className="dash-stat-value">{supporters}</p><p className="dash-stat-note">A growing circle of kind humans</p></article>
+        <article className="dash-stat"><p className="dash-stat-label">Monthly members</p><p className="dash-stat-value">{activeMemberships.length}</p><p className="dash-stat-note">Active recurring support</p></article>
       </section>
 
-      <section className="border rounded-xl p-5 mt-6">
-        <h2 className="font-semibold">Support over the last six months</h2>
-        <div className="flex items-end gap-3 h-48 mt-6" aria-label="Monthly donations chart">
-          {monthly.map((month) => <div className="flex-1 flex flex-col items-center justify-end h-full gap-2" key={`${month.label}-${month.amount}`}>
-            <span className="text-xs text-gray-500">${(month.amount / 100).toFixed(0)}</span>
-            <div className="w-full max-w-12 rounded-t bg-lime-300" style={{ height: `${Math.max(5, (month.amount / maxMonthly) * 100)}%` }} />
-            <span className="text-xs text-gray-500">{month.label}</span>
-          </div>)}
+      <section className="dash-panel">
+        <div className="dash-panel-head"><h2 className="dash-panel-title">Support over the last six months</h2><span className="dash-status">Completed</span></div>
+        <div className="dash-chart" role="img" aria-label={`Monthly support amounts: ${monthly.map((month) => `${month.label} ${money(month.amount)}`).join(", ")}`}>
+          {monthly.map((month, index) => <div className="dash-chart-column" key={`${month.label}-${index}`}><span className="dash-chart-value">{money(month.amount)}</span><div className="dash-chart-bar" style={{ height: `${Math.max(3, (month.amount / maxMonthly) * 100)}%` }} /><span className="dash-chart-label">{month.label}</span></div>)}
         </div>
       </section>
 
-      <section className="border rounded-xl p-5 mt-6">
-        <h2 className="font-semibold">Recent support</h2>
-        {paidDonations.length ? <ul className="divide-y mt-3">{paidDonations.slice(0, 8).map((donation) => <li key={donation.id} className="py-3 flex items-center justify-between gap-4">
-          <div><p className="font-medium text-sm">{donation.isAnonymous ? "Anonymous supporter" : donation.supporterName || "A supporter"}</p><p className="text-xs text-gray-500 mt-1">{new Date(donation.createdAt).toLocaleDateString()}</p></div>
-          <span className="font-semibold text-sm">${(donation.amountCents / 100).toFixed(2)}</span>
-        </li>)}</ul> : <p className="text-sm text-gray-500 mt-3">Your completed donations will show up here.</p>}
+      <section className="dash-panel mt-4">
+        <div className="dash-panel-head"><h2 className="dash-panel-title">Recent support</h2><span className="dash-summary">{completed.length} completed</span></div>
+        {completed.length ? <ul className="dash-list">{completed.slice(0, 8).map((donation) => {
+          const name = donation.isAnonymous ? "Anonymous supporter" : donation.supporterName || "A supporter";
+          return <li className="dash-list-item" key={donation.id}><span className="dash-person-avatar">{name.slice(0, 1).toUpperCase()}</span><span className="dash-list-copy"><strong>{name}</strong><small>{donation.message || "Sent you a little love"} · {new Date(donation.createdAt).toLocaleDateString()}</small></span><span className="dash-list-amount">{money(donation.amountCents)}</span></li>;
+        })}</ul> : <div className="dash-empty"><strong>Your support history will show up here.</strong>Once someone backs your work, you’ll see the details here.</div>}
       </section>
-    </main>
+    </div>
   );
 }

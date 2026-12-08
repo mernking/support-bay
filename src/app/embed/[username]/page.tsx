@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ArrowRight, Heart } from "lucide-react";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -8,15 +10,17 @@ export default async function EmbedPage({ params }: { params: Promise<{ username
   const [creator] = await db.select().from(users).where(eq(users.username, username));
   if (!creator) notFound();
 
+  const progress = creator.goalTarget ? Math.min(100, Math.round(((creator.goalCurrent ?? 0) / creator.goalTarget) * 100)) : 0;
+
   return (
-    <main className="p-4">
-      <div className="border rounded-lg p-4 max-w-sm">
-        <h2 className="font-semibold">Support {creator.name}</h2>
-        <p className="text-sm text-gray-600 mt-1">{creator.bio}</p>
-        <a href={`${process.env.NEXT_PUBLIC_APP_URL}/u/${creator.username}`} target="_blank" className="mt-3 block text-center bg-pink-500 text-white py-2 rounded text-sm font-semibold">
-          Support
-        </a>
-      </div>
+    <main className="support-embed-page">
+      <article className="support-embed-card">
+        <div className="support-embed-top"><span className="support-embed-mark"><Heart size={14} fill="currentColor" /></span><span>CREATOR SUPPORT</span></div>
+        <div className="support-embed-person"><span className="support-embed-avatar">{creator.avatarUrl ? <img src={creator.avatarUrl} alt="" /> : creator.name.slice(0, 1).toUpperCase()}</span><div><h1>Support {creator.name}</h1><p>{creator.bio || "Help make more of what you love."}</p></div></div>
+        {creator.goalTarget && <div className="support-embed-goal"><div><strong>{creator.goalTitle || "Creator goal"}</strong><span>{progress}%</span></div><i><b style={{ width: `${progress}%` }} /></i><small>${((creator.goalCurrent ?? 0) / 100).toFixed(2)} raised of ${(creator.goalTarget / 100).toFixed(2)}</small></div>}
+        <Link href={`/u/${creator.username}`} target="_blank" rel="noreferrer" className="support-embed-button">Send a little support <ArrowRight size={14} /></Link>
+        <p className="support-embed-foot">Secure support powered by <strong>Whop</strong></p>
+      </article>
     </main>
   );
 }

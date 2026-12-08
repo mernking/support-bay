@@ -3,48 +3,33 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { memberships } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { notFound } from "next/navigation";
+
+const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 export default async function MembershipsPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
   const all = await db.select().from(memberships).where(eq(memberships.creatorId, session.user.id)).orderBy(memberships.createdAt);
+  const active = all.filter((membership) => membership.status === "active");
+  const monthlyTotal = active.reduce((sum, membership) => sum + membership.amountCents, 0);
 
   return (
-    <main className="max-w-3xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold mb-6">Memberships</h1>
+    <div className="dash-page">
+      <div className="dash-heading"><div><p className="dash-overline">Your creator space</p><h1 className="dash-title">Memberships</h1><p className="dash-summary">The people who choose to support your work every month.</p></div></div>
+      <section className="dash-stat-grid" aria-label="Membership statistics">
+        <article className="dash-stat"><p className="dash-stat-label">Active members</p><p className="dash-stat-value">{active.length}</p><p className="dash-stat-note">Your recurring supporters</p></article>
+        <article className="dash-stat"><p className="dash-stat-label">Monthly support</p><p className="dash-stat-value">{money(monthlyTotal)}</p><p className="dash-stat-note">From active memberships</p></article>
+        <article className="dash-stat"><p className="dash-stat-label">All memberships</p><p className="dash-stat-value">{all.length}</p><p className="dash-stat-note">Including past members</p></article>
+      </section>
 
-      <div className="border rounded-xl p-6 mb-8">
-        <h3 className="font-semibold text-lg mb-4">Active memberships</h3>
-        <ul className="space-y-3">
-          {all.filter((m) => m.status === "active").map((m) => (
-            <li key={m.id} className="border-b last:border-none py-2">
-              <div className="flex justify-between items-center">
-                <span className="font-medium">{m.tier}</span>
-                <span className="text-sm text-gray-500">since {new Date(m.createdAt).toLocaleDateString()}</span>
-              </div>
-              <p className="text-sm mt-1">Amount: $${(m.amountCents / 100).toFixed(2)} / month</p>
-              <p className="text-xs text-gray-400">Email: {m.supporterEmail}</p>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="border rounded-xl p-6">
-        <h3 className="font-semibold text-lg mb-4">All memberships</h3>
-        <p className="text-sm text-gray-500">{all.length} total</p>
-        <ul className="space-y-2 text-sm">
-          {all.map((m) => (
-            <li key={m.id} className="border-b last:border-none py-1">
-              <span className={m.status === "active" ? "text-pink-600" : "text-gray-400"}>
-                {m.status}
-              </span>
-              <span className="ml-2">— ${(m.amountCents / 100).toFixed(2)} / {m.tier}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </main>
+      <section className="dash-panel">
+        <div className="dash-panel-head"><h2 className="dash-panel-title">Your members</h2><span className="dash-summary">{active.length} active</span></div>
+        {all.length ? <ul className="dash-list">{all.map((membership) => <li className="dash-membership-card" key={membership.id}>
+          <div><h3>{membership.tier}</h3><p>{membership.supporterEmail}</p><small className="dash-summary">Joined {new Date(membership.createdAt).toLocaleDateString()}</small></div>
+          <div className="dash-membership-meta"><strong>{money(membership.amountCents)}<span className="dash-summary"> / month</span></strong><small><span className={`dash-status${membership.status === "active" ? "" : " inactive"}`}>{membership.status === "active" ? "Active" : "Ended"}</span></small></div>
+        </li>)}</ul> : <div className="dash-empty"><strong>Your first monthly member is waiting to meet you.</strong>Share your creator page and invite your community to become a regular part of your work.</div>}
+      </section>
+    </div>
   );
 }
