@@ -22,7 +22,7 @@ An open-source donation/support platform (similar to Ko-fi / Buy Me a Coffee) po
 
 ## Environment Variables
 - `DATABASE_URL`
-- `NEXTAUTH_SECRET`, `NEXTAUTH_URL`
+- `AUTH_SECRET` (generate with `openssl rand -base64 33`), `NEXTAUTH_URL`
 - `WHOP_API_KEY`, `WHOP_WEBHOOK_SECRET`, `WHOP_COMPANY_ID`, `WHOP_ENVIRONMENT`
 - `NEXT_PUBLIC_APP_URL`
 
