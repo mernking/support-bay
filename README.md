@@ -4,6 +4,7 @@ An open-source donation/support platform (similar to Ko-fi / Buy Me a Coffee) po
 
 ## Features
 - Public creator profiles (`/u/[username]`) with funding goals
+- Creator project posts with optional funding goals and public comments
 - One-time donations and recurring memberships via Whop
 - Creator dashboard at `/dashboard/*`
 - Supporter messages, embeds, analytics

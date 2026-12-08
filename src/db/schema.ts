@@ -16,9 +16,30 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+export const projects = pgTable("projects", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  creatorId: uuid("creator_id").notNull().references(() => users.id),
+  title: varchar("title", { length: 120 }).notNull(),
+  body: text("body").notNull(),
+  goalTarget: integer("goal_target"),
+  goalCurrent: integer("goal_current").default(0),
+  commentsEnabled: boolean("comments_enabled").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const projectComments = pgTable("project_comments", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  projectId: uuid("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  authorName: varchar("author_name", { length: 80 }).notNull(),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const donations = pgTable("donations", {
   id: uuid("id").defaultRandom().primaryKey(),
   creatorId: uuid("creator_id").notNull().references(() => users.id),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
   supporterEmail: varchar("supporter_email", { length: 255 }),
   supporterName: varchar("supporter_name", { length: 100 }),
   amountCents: integer("amount_cents").notNull(),

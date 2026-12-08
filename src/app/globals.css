@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./project-pages.css";
 
 :root{--ink:#20211e;--muted:#777970;--paper:#fbfaf7;--green:#d6ec84;--line:#e9e7df;--font-sans:Arial,Helvetica,sans-serif}
 @theme inline{--color-background:var(--paper);--color-foreground:var(--ink);--font-sans:var(--font-geist-sans)}

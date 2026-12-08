@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { donations, users, memberships } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { donations, users, memberships, projects } from "@/db/schema";
+import { eq, sql } from "drizzle-orm";
 import crypto from "crypto";
 
 const SECRET = process.env.WHOP_WEBHOOK_SECRET ?? "";
@@ -35,11 +35,17 @@ export async function POST(req: NextRequest) {
     const payment = event.data ?? {};
     const metadata = payment.metadata ?? {};
     const creatorId = metadata.creatorId;
+    const requestedProjectId = metadata.projectId;
     const amount = payment.amount ?? 0;
 
     if (creatorId) {
+      const [project] = requestedProjectId
+        ? await db.select({ id: projects.id, creatorId: projects.creatorId }).from(projects).where(eq(projects.id, requestedProjectId))
+        : [];
+      const projectId = project?.creatorId === creatorId ? project.id : null;
       await db.insert(donations).values({
         creatorId,
+        projectId,
         supporterEmail: payment.user?.email ?? null,
         supporterName: payment.user?.name ?? null,
         amountCents: Math.round(amount * 100),
@@ -51,9 +57,10 @@ export async function POST(req: NextRequest) {
 
       const [creator] = await db.select().from(users).where(eq(users.id, creatorId));
       if (creator?.goalTarget) {
-        await db.update(users).set({
-          goalCurrent: (creator.goalCurrent ?? 0) + Math.round(amount * 100),
-        }).where(eq(users.id, creatorId));
+        await db.update(users).set({ goalCurrent: sql`coalesce(${users.goalCurrent}, 0) + ${Math.round(amount * 100)}` }).where(eq(users.id, creatorId));
+      }
+      if (projectId) {
+        await db.update(projects).set({ goalCurrent: sql`coalesce(${projects.goalCurrent}, 0) + ${Math.round(amount * 100)}` }).where(eq(projects.id, projectId));
       }
     }
   }

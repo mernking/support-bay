@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Heart, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Heart, MessageCircle, Sparkles } from "lucide-react";
 import { db } from "@/db";
-import { users, donations } from "@/db/schema";
+import { users, donations, projects } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { SupportForm } from "@/components/profile/support-form";
@@ -13,10 +13,10 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
   const [creator] = await db.select().from(users).where(eq(users.username, slug));
   if (!creator) notFound();
 
-  const allRecent = await db.select().from(donations)
-    .where(eq(donations.creatorId, creator.id))
-    .orderBy(desc(donations.createdAt))
-    .limit(20);
+  const [allRecent, creatorProjects] = await Promise.all([
+    db.select().from(donations).where(eq(donations.creatorId, creator.id)).orderBy(desc(donations.createdAt)).limit(20),
+    db.select().from(projects).where(eq(projects.creatorId, creator.id)).orderBy(desc(projects.createdAt)),
+  ]);
   const recent = allRecent.filter((donation) => donation.status === "completed").slice(0, 8);
   const supporters = new Set(allRecent.filter((donation) => donation.status === "completed").map((donation) => donation.supporterEmail).filter(Boolean)).size;
   const goalCurrent = creator.goalCurrent ?? 0;
@@ -43,6 +43,8 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
         <div className="creator-public-grid">
           <div className="creator-public-main">
             {creator.goalTarget ? <section className="creator-goal-card"><div className="creator-section-heading"><div><span className="creator-section-kicker">THE NEXT BIG THING</span><h2>{creator.goalTitle || "Help make the next idea happen"}</h2></div><span className="creator-goal-percent">{progress}%</span></div><div className="creator-goal-track"><span style={{ width: `${progress}%` }} /></div><div className="creator-goal-numbers"><strong>{money(goalCurrent)} raised</strong><span>of {money(creator.goalTarget)}</span></div></section> : <section className="creator-note-card"><Sparkles size={17} /><p>Every bit of encouragement helps {creator.name.split(" ")[0]} keep creating.</p></section>}
+
+            {creatorProjects.length > 0 && <section className="creator-projects-card"><div className="creator-section-heading"><div><span className="creator-section-kicker">WORK IN PROGRESS</span><h2>Projects to be part of</h2></div><span className="creator-supporter-count">{creatorProjects.length} shared</span></div><div className="creator-projects-list">{creatorProjects.map((project) => <Link href={`/projects/${project.id}`} className="creator-project-link" key={project.id}><span className="creator-project-mark"><Sparkles size={15} /></span><span className="creator-project-copy"><strong>{project.title}</strong><small>{project.body}</small>{project.goalTarget ? <em>${((project.goalCurrent ?? 0) / 100).toFixed(2)} of ${(project.goalTarget / 100).toFixed(2)} raised</em> : null}</span><span className="creator-project-open"><ArrowUpRight size={14} /></span>{project.commentsEnabled && <span className="creator-project-comment"><MessageCircle size={11} /> Comments open</span>}</Link>)}</div></section>}
 
             <section className="creator-recent-card"><div className="creator-section-heading"><div><span className="creator-section-kicker">KIND WORDS, KIND PEOPLE</span><h2>Recent supporters</h2></div><span className="creator-supporter-count">{supporters} total</span></div>
               {recent.length ? <ul className="creator-supporter-list">{recent.map((donation) => {

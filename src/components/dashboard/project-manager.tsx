@@ -1,0 +1,105 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowUpRight, Check, Eye, MessageCircle, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
+export type ManagedProject = {
+  id: string;
+  title: string;
+  body: string;
+  goalTarget: number | null;
+  goalCurrent: number;
+  commentsEnabled: boolean;
+  createdAt: string;
+};
+
+export function ProjectManager({ initialProjects }: { initialProjects: ManagedProject[] }) {
+  const [projects, setProjects] = useState(initialProjects);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [goalAmount, setGoalAmount] = useState("");
+  const [commentsEnabled, setCommentsEnabled] = useState(true);
+  const [error, setError] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
+  const router = useRouter();
+
+  async function createProject(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setIsCreating(true);
+    try {
+      const response = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, body, goalTarget: goalAmount.trim() ? Math.round(Number(goalAmount) * 100) : null, commentsEnabled }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Your project could not be published.");
+      setTitle("");
+      setBody("");
+      setGoalAmount("");
+      setCommentsEnabled(true);
+      router.refresh();
+    } catch (createError) {
+      setError(createError instanceof Error ? createError.message : "Your project could not be published.");
+    } finally {
+      setIsCreating(false);
+    }
+  }
+
+  async function toggleComments(project: ManagedProject) {
+    setError("");
+    const nextValue = !project.commentsEnabled;
+    const response = await fetch(`/api/projects/${project.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ commentsEnabled: nextValue }),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      setError(result.error || "Comment settings could not be changed.");
+      return;
+    }
+    setProjects((current) => current.map((item) => item.id === project.id ? { ...item, commentsEnabled: nextValue } : item));
+    router.refresh();
+  }
+
+  async function removeProject(project: ManagedProject) {
+    if (!window.confirm(`Delete “${project.title}”? This also removes its comments.`)) return;
+    setError("");
+    const response = await fetch(`/api/projects/${project.id}`, { method: "DELETE" });
+    const result = await response.json();
+    if (!response.ok) {
+      setError(result.error || "The project could not be deleted.");
+      return;
+    }
+    setProjects((current) => current.filter((item) => item.id !== project.id));
+    router.refresh();
+  }
+
+  return (
+    <div className="dash-project-layout">
+      <section className="dash-panel dash-project-create">
+        <div className="dash-panel-head"><div><h2 className="dash-panel-title">Start a project</h2><p className="dash-summary">Share what you’re working on and invite people in.</p></div><span className="dash-project-plus"><Plus size={16} /></span></div>
+        <form className="dash-settings-form" onSubmit={createProject}>
+          <label className="dash-settings-field"><span>Project title</span><input className="dash-settings-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="A first short film, a new album…" minLength={3} maxLength={120} required /></label>
+          <label className="dash-settings-field"><span>Tell the story</span><textarea className="dash-settings-input" value={body} onChange={(event) => setBody(event.target.value)} placeholder="What are you making? What would support help you do?" minLength={10} maxLength={5000} required /><small className="dash-settings-note">A clear story helps supporters understand the work. {body.length}/5000</small></label>
+          <label className="dash-settings-field"><span>Optional funding goal (USD)</span><input className="dash-settings-input" type="number" min="1" step="0.01" value={goalAmount} onChange={(event) => setGoalAmount(event.target.value)} placeholder="750.00" /></label>
+          <label className="dash-project-checkbox"><input type="checkbox" checked={commentsEnabled} onChange={(event) => setCommentsEnabled(event.target.checked)} /><span><strong>Allow comments</strong><small>Anyone can leave a comment on this project.</small></span></label>
+          {error && <p className="dash-save-status is-error" role="alert">{error}</p>}
+          <button className="dash-action" type="submit" disabled={isCreating}><Plus size={14} />{isCreating ? "Publishing…" : "Publish project"}</button>
+        </form>
+      </section>
+
+      <section className="dash-panel dash-projects-list">
+        <div className="dash-panel-head"><div><h2 className="dash-panel-title">Your projects</h2><p className="dash-summary">{projects.length} {projects.length === 1 ? "project" : "projects"} shared with your community</p></div></div>
+        {!projects.length ? <div className="dash-empty"><strong>Your next project starts with a post.</strong>Tell your community what you’re making and let them be part of it.</div> : <div className="dash-project-items">{projects.map((project) => <article className="dash-project-item" key={project.id}>
+          <div className="dash-project-copy"><span className="dash-project-kicker">PROJECT · {new Date(project.createdAt).toLocaleDateString("en", { month: "short", day: "numeric" })}</span><h3>{project.title}</h3><p>{project.body}</p>{project.goalTarget ? <small className="dash-project-goal">${(project.goalCurrent / 100).toFixed(2)} raised of ${(project.goalTarget / 100).toFixed(2)}</small> : null}</div>
+          <div className="dash-project-tools"><Link href={`/projects/${project.id}`} target="_blank" aria-label={`View ${project.title}`} title="View project"><Eye size={15} /></Link><button onClick={() => toggleComments(project)} aria-label={`${project.commentsEnabled ? "Disable" : "Enable"} comments for ${project.title}`} title={project.commentsEnabled ? "Comments on" : "Comments off"}><MessageCircle size={15} className={project.commentsEnabled ? "is-on" : ""} />{project.commentsEnabled && <Check size={10} className="dash-project-check" />}</button><button onClick={() => removeProject(project)} aria-label={`Delete ${project.title}`} title="Delete project"><Trash2 size={14} /></button><Link href={`/projects/${project.id}`} target="_blank" className="dash-project-open">Open <ArrowUpRight size={12} /></Link></div>
+        </article>)}</div>}
+      </section>
+    </div>
+  );
+}
