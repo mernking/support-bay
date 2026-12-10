@@ -28,6 +28,10 @@ export function ProjectManager({ initialProjects }: { initialProjects: ManagedPr
   const [cropProjectId, setCropProjectId] = useState<string | null>(null);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
   const [imageBusyId, setImageBusyId] = useState<string | null>(null);
+  const [draftImageFile, setDraftImageFile] = useState<File | null>(null);
+  const [draftImagePreview, setDraftImagePreview] = useState<string | null>(null);
+  const [draftCropSrc, setDraftCropSrc] = useState<string | null>(null);
+  const draftImageInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
@@ -35,6 +39,7 @@ export function ProjectManager({ initialProjects }: { initialProjects: ManagedPr
     event.preventDefault();
     setError("");
     setIsCreating(true);
+    let createdProjectId: string | null = null;
     try {
       const response = await fetch("/api/projects", {
         method: "POST",
@@ -43,18 +48,77 @@ export function ProjectManager({ initialProjects }: { initialProjects: ManagedPr
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Your project could not be published.");
+      createdProjectId = result.project?.id ?? null;
+
+      let imageUrl: string | null = result.project?.imageUrl ?? null;
+      if (draftImageFile && createdProjectId) {
+        const formData = new FormData();
+        formData.append("image", draftImageFile);
+        const imageResponse = await fetch(`/api/projects/${createdProjectId}/image`, { method: "POST", body: formData });
+        const imageResult = await imageResponse.json();
+        if (!imageResponse.ok) throw new Error(imageResult.error || "Project was created, but its image could not be uploaded.");
+        imageUrl = imageResult.url ?? imageUrl;
+      }
+
+      const newProject: ManagedProject = {
+        id: createdProjectId ?? `temp-${Date.now()}`,
+        title: result.project?.title ?? title,
+        body: result.project?.body ?? body,
+        goalTarget: result.project?.goalTarget ?? (goalAmount.trim() ? Math.round(Number(goalAmount) * 100) : null),
+        goalCurrent: result.project?.goalCurrent ?? 0,
+        imageUrl,
+        commentsEnabled: result.project?.commentsEnabled ?? commentsEnabled,
+        createdAt: result.project?.createdAt ?? new Date().toISOString(),
+      };
+      // Show it in the dashboard list immediately — no page refresh needed.
+      setProjects((current) => [newProject, ...current]);
       setTitle("");
       setBody("");
       setGoalAmount("");
       setCommentsEnabled(true);
-      router.refresh();
+      setDraftImageFile(null);
+      setDraftImagePreview(null);
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Your project could not be published.");
+      setError(
+        createdProjectId
+          ? "Your project was published, but its image failed. You can add it from the project card."
+          : createError instanceof Error ? createError.message : "Your project could not be published.",
+      );
+      if (createdProjectId) {
+        // Keep the published project visible even if only the image step failed.
+        const publishedId = createdProjectId;
+        setProjects((current) =>
+          current.some((item) => item.id === publishedId)
+            ? current
+            : [{ id: publishedId, title, body, goalTarget: goalAmount.trim() ? Math.round(Number(goalAmount) * 100) : null, goalCurrent: 0, imageUrl: null, commentsEnabled, createdAt: new Date().toISOString() }, ...current],
+        );
+      }
     } finally {
       setIsCreating(false);
     }
   }
 
+  function handleDraftImageChosen(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setError("Please choose an image file."); return; }
+    if (file.size > 8 * 1024 * 1024) { setError("That image is too large. Choose one smaller than 8 MB."); return; }
+    const reader = new FileReader();
+    reader.onload = () => { if (typeof reader.result === "string") setDraftCropSrc(reader.result); };
+    reader.readAsDataURL(file);
+  }
+
+  function confirmDraftCrop(file: File) {
+    setDraftCropSrc(null);
+    setDraftImageFile(file);
+    setDraftImagePreview(URL.createObjectURL(file));
+    setError("");
+  }
+
+  function clearDraftImage() {
+    if (draftImagePreview) URL.revokeObjectURL(draftImagePreview);
+    setDraftImageFile(null);
+    setDraftImagePreview(null);
+  }
 
   function chooseProjectImage(projectId: string) {
     setCropProjectId(projectId);
@@ -143,6 +207,24 @@ export function ProjectManager({ initialProjects }: { initialProjects: ManagedPr
       <section className="dash-panel dash-project-create">
         <div className="dash-panel-head"><div><h2 className="dash-panel-title">Start a project</h2><p className="dash-summary">Share what you’re working on and invite people in.</p></div><span className="dash-project-plus"><Plus size={16} /></span></div>
         <form className="dash-settings-form" onSubmit={createProject}>
+          <div className="dash-project-image-area">
+            {draftImagePreview ? (
+              <div className="dash-project-image-preview">
+                <img src={draftImagePreview} alt="Project banner preview" />
+                <span className="dash-project-image-preview-tag">Banner ready</span>
+              </div>
+            ) : (
+              <div className="dash-project-image-empty" aria-hidden="true"><ImagePlus size={22} /><span>Your project banner will appear here</span></div>
+            )}
+            <div className="dash-project-image-actions">
+              <button type="button" className="profile-image-button" onClick={() => draftImageInputRef.current?.click()} disabled={isCreating}>
+                <ImagePlus size={14} /> {draftImagePreview ? "Change image" : "Add project image"}
+              </button>
+              {draftImagePreview && <button type="button" className="profile-image-remove" onClick={clearDraftImage} disabled={isCreating}><Trash2 size={13} /> Remove</button>}
+              <small>{draftImagePreview ? "Cropped and ready — it uploads when you publish." : "Optional. Leave empty to use the default cover. You’ll crop it before publishing."}</small>
+            </div>
+            <input ref={draftImageInputRef} className="sr-only" type="file" accept="image/*" onChange={(event) => { handleDraftImageChosen(event.target.files?.[0]); event.target.value = ""; }} />
+          </div>
           <label className="dash-settings-field"><span>Project title</span><input className="dash-settings-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="A first short film, a new album…" minLength={3} maxLength={120} required /></label>
           <label className="dash-settings-field"><span>Tell the story</span><textarea className="dash-settings-input" value={body} onChange={(event) => setBody(event.target.value)} placeholder="What are you making? What would support help you do?" minLength={10} maxLength={5000} required /><small className="dash-settings-note">A clear story helps supporters understand the work. {body.length}/5000</small></label>
           <label className="dash-settings-field"><span>Optional funding goal (USD)</span><input className="dash-settings-input" type="number" min="1" step="0.01" value={goalAmount} onChange={(event) => setGoalAmount(event.target.value)} placeholder="750.00" /></label>
@@ -160,6 +242,7 @@ export function ProjectManager({ initialProjects }: { initialProjects: ManagedPr
         </article>)}</div>}
       </section>
       <input ref={imageInputRef} className="sr-only" type="file" accept="image/*" onChange={(event) => { handleProjectImageChosen(event.target.files?.[0]); event.target.value = ""; }} />
+      {draftCropSrc && <ImageCropDialog imageSrc={draftCropSrc} target="banner" onCancel={() => setDraftCropSrc(null)} onConfirm={confirmDraftCrop} />}
       {cropSrc && cropProjectId && <ImageCropDialog imageSrc={cropSrc} target="banner" onCancel={() => { setCropSrc(null); setCropProjectId(null); }} onConfirm={uploadProjectImage} />}
     </div>
   );

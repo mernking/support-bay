@@ -17,8 +17,29 @@ export async function POST(req: NextRequest) {
 
   try {
     const data = projectSchema.parse(await req.json());
-    const [project] = await db.insert(projects).values({ creatorId: creator.profile.id, ...data }).returning({ id: projects.id });
-    return NextResponse.json({ project }, { status: 201 });
+    const [project] = await db
+      .insert(projects)
+      .values({ creatorId: creator.profile.id, ...data })
+      .returning({
+        id: projects.id,
+        title: projects.title,
+        body: projects.body,
+        imageUrl: projects.imageUrl,
+        goalTarget: projects.goalTarget,
+        goalCurrent: projects.goalCurrent,
+        commentsEnabled: projects.commentsEnabled,
+        createdAt: projects.createdAt,
+      });
+    return NextResponse.json(
+      {
+        project: {
+          ...project,
+          goalCurrent: project.goalCurrent ?? 0,
+          createdAt: project.createdAt.toISOString(),
+        },
+      },
+      { status: 201 },
+    );
   } catch (error) {
     if (error instanceof z.ZodError) return NextResponse.json({ error: error.issues[0]?.message ?? "Check your project details." }, { status: 400 });
     console.error("Could not create project:", error);

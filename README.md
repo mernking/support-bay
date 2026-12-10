@@ -43,15 +43,34 @@ DROP SCHEMA public CASCADE; CREATE SCHEMA public; CREATE SCHEMA IF NOT EXISTS dr
 then `pnpm db:migrate`. Never run this against production data.
 
 ## Environment Variables
-- `DATABASE_URL` — PostgreSQL connection string
-- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` — Clerk keys (secret stays server-only)
-- `NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up`
-- `WHOP_API_KEY`, `WHOP_WEBHOOK_SECRET`, `WHOP_COMPANY_ID`, `WHOP_ENVIRONMENT` (`production`/`sandbox`)
-- `WHOP_PRODUCT_ID` — optional existing Whop product for monthly plans (auto-created if blank)
-- `WHOP_PAYOUT_DESTINATION_ID` — optional Whop user/account ID that receives immediate creator payouts
-- `NEXT_PUBLIC_APP_URL` — public app URL (used for Whop redirect back to `/thank-you`)
-- `SUPABASE_URL`, `SUPABASE_SECRETE` (or `SUPABASE_SECRET_KEY`), `SUPABASE_PUBLISHABLE_KEY` — Supabase Storage (server secret never reaches the browser)
-- `SUPABASE_PROFILE_BUCKET` — optional, defaults to `creator-images` (must exist and be public)
+Copy `.env.example` to `.env.local` and fill in every required value. **Required** = the app cannot run that feature without it. Optional vars have safe defaults noted below.
+
+| Variable | Required | Where to get it | Notes |
+|---|---|---|---|
+| `DATABASE_URL` | ✅ Yes | Any PostgreSQL. Local: your Postgres install (e.g. `postgresql://user:pass@localhost:5432/supportbay`). Hosted: [Neon](https://neon.tech), [Supabase](https://supabase.com/dashboard), [Railway](https://railway.app), [Render](https://render.com) — copy the connection string from the project's dashboard. | Used by Drizzle for all app data. Migrations must be applied (`pnpm db:migrate`) wherever this points. |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | ✅ Yes | [Clerk Dashboard](https://dashboard.clerk.com) → your application → **API keys** → Publishable key (`pk_test_…` / `pk_live_…`). | Safe to expose in the browser. Used by `ClerkProvider`. |
+| `CLERK_SECRET_KEY` | ✅ Yes | Same Clerk Dashboard page → **Secret key** (`sk_test_…` / `sk_live_…`). | **Server-only. Never commit, never prefix with `NEXT_PUBLIC_`.** |
+| `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | Optional | — | Defaults to `/sign-in` in this app. Set if you move the sign-in route. |
+| `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | Optional | — | Defaults to `/sign-up` in this app. Set if you move the sign-up route. |
+| `WHOP_API_KEY` | ✅ Yes (payments) | [Whop Dashboard](https://whop.com/dashboard/developer) → your company → **API keys**. Production keys: [whop.com/dashboard/developer](https://whop.com/dashboard/developer); sandbox keys: [sandbox.whop.com/dashboard/developer](https://sandbox.whop.com/dashboard/developer). | Server-only. The two environments share no keys — never mix them. |
+| `WHOP_COMPANY_ID` | ✅ Yes (payments) | Whop Dashboard → your business/company → Settings; IDs look like `biz_xxxxxxxxxxxxxx`. | The account checkouts settle into. In SaaS mode this is the platform company; self-hosted uses your own. |
+| `WHOP_ENVIRONMENT` | ✅ Yes (payments) | — | `production` or `sandbox`. Must match which Whop keys/company above you use. |
+| `WHOP_WEBHOOK_SECRET` | ✅ Yes (webhooks) | Whop Dashboard → Developer → **Webhooks** → your endpoint → signing secret (`ws_…`). Create an endpoint pointing at `https://YOUR-DOMAIN/api/webhooks/whop` subscribed to `payment.succeeded`, `membership.went_valid`, `membership.went_invalid`. | Verified with the Whop SDK's `unwrapWebhook` helper before any payment is recorded. Also accepted as `WHOP_WEBHOOK_SECRETE` (legacy spelling). |
+| `NEXT_PUBLIC_APP_URL` | ✅ Yes | — | Your public base URL, e.g. `http://localhost:3000` locally or `https://your-domain.com` in production. Whop redirects supporters back to `$NEXT_PUBLIC_APP_URL/thank-you` after checkout. |
+| `WHOP_PRODUCT_ID` | Optional | Whop Dashboard → Products. | Existing product used for monthly renewal plans. Leave blank to auto-create/reuse “SupportBay Monthly Support”. |
+| `WHOP_PAYOUT_DESTINATION_ID` | Optional | Whop Dashboard → users/accounts IDs (`user_…` / `biz_…`). | When set, creator payout requests transfer instantly via the Whop Transfers API. Blank = requests queue until an admin pays them from Whop. |
+| `SUPABASE_URL` | ✅ Yes (uploads) | [Supabase Dashboard](https://supabase.com/dashboard) → your project → **Settings → API** → Project URL (`https://<ref>.supabase.co`). | Also accepted as `NEXT_PUBLIC_SUPABASE_URL`. |
+| `SUPABASE_SECRETE` | ✅ Yes (uploads) | Supabase Dashboard → project → **Settings → API** → `service_role` secret key (legacy) or a secret API key. | **Server-only.** Also accepted as `SUPABASE_SECRET_KEY` / `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_SECRET`. Never expose in client code. |
+| `SUPABASE_PUBLISHABLE_KEY` | Optional | Supabase Dashboard → project → **Settings → API** → publishable/anon key. | Reserved for future client-side Supabase reads; uploads go through the server. |
+| `SUPABASE_PROFILE_BUCKET` | Optional | Supabase Dashboard → **Storage** → create the bucket (public). | Defaults to `creator-images`. Profile pictures, banners, and project images live here. |
+| `DANGEROUSLY_DEPLOY_MALWARE_WHOP_SDK` | Vercel only | — | Set to `1` in Vercel (already in `vercel.json`) while `whop-sdk@0.0.1-security` remains in dependencies, per Vercel's MAL-2026-1215 block. Remove only if you also remove that package. |
+
+### Quick checklist by feature
+- **Run the site at all:** `DATABASE_URL`, Clerk keys.
+- **Accept payments:** + Whop keys/company/environment, `NEXT_PUBLIC_APP_URL`, webhook endpoint + secret.
+- **Upload images:** + `SUPABASE_URL`, `SUPABASE_SECRETE`, public `creator-images` bucket.
+- **Monthly subscriptions:** work out of the box (product auto-created) or set `WHOP_PRODUCT_ID`.
+- **Instant creator payouts:** set `WHOP_PAYOUT_DESTINATION_ID` (or connect each creator's own Whop company).
 
 ## Security
 See security headers in `next.config.ts`. All payment data is handled by Whop; card data is never stored. Webhooks are verified with Whop's signing secret (Standard Webhooks) before any ledger write. The Supabase secret/service key and Clerk secret key are server-only.
