@@ -44,12 +44,17 @@ export const donations = pgTable("donations", {
   creatorId: uuid("creator_id").notNull().references(() => users.id),
   projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
   supporterEmail: varchar("supporter_email", { length: 255 }),
+  creatorName: varchar("creator_name", { length: 100 }),
   supporterName: varchar("supporter_name", { length: 100 }),
+  supporterUserId: text("supporter_user_id"),
   amountCents: integer("amount_cents").notNull(),
   message: text("message"),
   whopPaymentId: text("whop_payment_id").unique(),
   status: varchar("status", { length: 20 }).default("pending").notNull(),
   isAnonymous: boolean("is_anonymous").default(false).notNull(),
+  paymentType: varchar("payment_type", { length: 20 }).default("donation").notNull(),
+  whopMembershipId: text("whop_membership_id"),
+  validatedAt: timestamp("validated_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -87,6 +92,9 @@ export const payoutRequests = pgTable("payout_requests", {
   amountCents: integer("amount_cents").notNull(),
   status: varchar("status", { length: 20 }).default("requested").notNull(),
   note: text("note"),
+  whopTransferId: text("whop_transfer_id"),
+  whopPayoutId: text("whop_payout_id"),
+  paidAt: timestamp("paid_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

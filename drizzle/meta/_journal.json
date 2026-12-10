@@ -36,6 +36,13 @@
       "when": 1796938001885,
       "tag": "0004_graceful_marten_broadcloak",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796940363993,
+      "tag": "0005_sour_nick_fury",
+      "breakpoints": true
     }
   ]
 }

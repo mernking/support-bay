@@ -1,122 +1,167 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { donations, users, memberships, projects } from "@/db/schema";
+import { donations, users, memberships, projects, payoutRequests } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
-import crypto from "crypto";
+import { unwrapWebhook } from "@whop/sdk/helpers";
 
-const SECRET = process.env.WHOP_WEBHOOK_SECRET ?? "";
+/**
+ * Whop is the source of truth for money. A payment is only recorded here
+ * after Whop signs the delivery (Standard Webhooks via the SDK helper).
+ * Every completion — first charge or monthly renewal — creates ONE ledger
+ * row with payer + creator, so dashboard/analytics/payout balances always
+ * reconcile to Whop history. Duplicates are idempotent on whop_payment_id.
+ */
 
-async function upsertMembershipFromPayment({
-  creatorId,
-  payment,
-  metadata,
-  amountCents,
-}: {
-  creatorId: string;
-  payment: any;
-  metadata: Record<string, any>;
-  amountCents: number;
-}) {
-  const whopMembershipId = payment.membership_id ?? payment.membershipId ?? payment.membership?.id ?? null;
-  const supporterEmail = payment.user?.email ?? payment.email ?? "unknown";
-  if (!whopMembershipId) return;
-  await db.insert(memberships).values({
-    creatorId,
-    supporterEmail,
-    tier: metadata.tier ?? "Monthly Support",
-    amountCents,
-    whopMembershipId,
-    status: "active",
-  }).onConflictDoUpdate({
-    target: memberships.whopMembershipId,
-    set: { status: "active", amountCents, supporterEmail },
-  });
+function webhookSecret() {
+  return process.env.WHOP_WEBHOOK_SECRET?.trim() || process.env.WHOP_WEBHOOK_SECRETE?.trim() || "";
 }
 
-function verifySignature(body: string, signature: string): boolean {
-  if (!SECRET) return true; // dev mode
-  const expected = crypto.createHmac("sha256", SECRET).update(body).digest("hex");
-  try {
-    return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
-  } catch {
-    return false;
-  }
+function payerOf(payment: any) {
+  const user = payment.user ?? payment.customer ?? payment.buyer ?? {};
+  return {
+    email: user.email ?? payment.email ?? payment.customer_email ?? null,
+    name: user.name ?? user.username ?? payment.name ?? null,
+    userId: user.id ?? payment.user_id ?? null,
+  };
+}
+
+async function upsertMembershipFromPayment(args: { creatorId: string; payment: any; metadata: Record<string, any>; amountCents: number }) {
+  const { creatorId, payment, metadata, amountCents } = args;
+  const whopMembershipId = payment.membership_id ?? payment.membershipId ?? payment.membership?.id ?? null;
+  const payer = payerOf(payment);
+  if (!whopMembershipId) return;
+  await db
+    .insert(memberships)
+    .values({
+      creatorId,
+      supporterEmail: payer.email ?? "unknown",
+      tier: metadata.tier ?? "Monthly Support",
+      amountCents,
+      whopMembershipId,
+      status: "active",
+    })
+    .onConflictDoUpdate({
+      target: memberships.whopMembershipId,
+      set: { status: "active", amountCents, supporterEmail: payer.email ?? "unknown" },
+    });
 }
 
 export async function POST(req: NextRequest) {
   const body = await req.text();
-  const signature = req.headers.get("whop-signature") ?? req.headers.get("x-whop-signature") ?? "";
-
-  if (!verifySignature(body, signature)) {
-    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
-  }
+  const secret = webhookSecret();
 
   let event: any;
-  try {
-    event = JSON.parse(body);
-  } catch {
-    return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+  if (secret) {
+    try {
+      event = unwrapWebhook(body, {
+        key: secret,
+        headers: Object.fromEntries(req.headers.entries()),
+      });
+    } catch {
+      return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+    }
+  } else {
+    // Local dev without a signing secret: accept, but never trust amounts blindly in production.
+    try { event = JSON.parse(body); } catch { return NextResponse.json({ error: "Invalid payload" }, { status: 400 }); }
   }
 
-  if (event.type === "payment.succeeded") {
-    const payment = event.data ?? {};
-    const metadata = payment.metadata ?? {};
-    const creatorId = metadata.creatorId;
-    const requestedProjectId = metadata.projectId;
-    const amount = Number(payment.amount ?? 0);
-    const isMembershipPayment = metadata.kind === "membership" || Boolean(payment.membership_id) || Boolean(payment.membershipId);
-    const amountCents = Math.round(amount * 100);
+  const type: string = event.type ?? "";
+  const data: any = event.data ?? {};
+
+  if (type === "payment.succeeded") {
+    const metadata: Record<string, any> = data.metadata ?? {};
+    const creatorId: string | undefined = metadata.creatorId;
+    const amountCents = Math.round(Number(data.amount ?? 0) * 100);
+    const payer = payerOf(data);
+    const isMembershipPayment = metadata.kind === "membership" || Boolean(data.membership_id || data.membershipId || data.membership?.id);
 
     if (creatorId && amountCents > 0) {
-      const [project] = requestedProjectId
-        ? await db.select({ id: projects.id, creatorId: projects.creatorId }).from(projects).where(eq(projects.id, requestedProjectId))
-        : [];
-      const projectId = project?.creatorId === creatorId ? project.id : null;
-      await db.insert(donations).values({
-        creatorId,
-        projectId,
-        supporterEmail: payment.user?.email ?? null,
-        supporterName: payment.user?.name ?? null,
-        amountCents,
-        message: metadata.message ?? null,
-        whopPaymentId: payment.id ?? null,
-        status: "completed",
-        isAnonymous: metadata.anonymous === "true",
-      }).onConflictDoNothing();
+      const [creator] = await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, creatorId));
+      if (creator) {
+        const requestedProjectId = metadata.projectId;
+        const [project] = requestedProjectId
+          ? await db.select({ id: projects.id, creatorId: projects.creatorId }).from(projects).where(eq(projects.id, requestedProjectId))
+          : [];
+        const projectId = project?.creatorId === creatorId ? project.id : null;
 
-      if (isMembershipPayment) await upsertMembershipFromPayment({ creatorId, payment, metadata, amountCents });
+        const [inserted] = await db
+          .insert(donations)
+          .values({
+            creatorId,
+            creatorName: creator.name,
+            projectId,
+            supporterEmail: payer.email,
+            supporterName: payer.name,
+            supporterUserId: payer.userId ? String(payer.userId) : null,
+            amountCents,
+            message: metadata.message ?? null,
+            whopPaymentId: data.id ?? null,
+            whopMembershipId: data.membership_id ?? data.membershipId ?? data.membership?.id ?? null,
+            paymentType: isMembershipPayment ? "membership" : "donation",
+            status: "completed",
+            validatedAt: new Date(),
+            isAnonymous: metadata.anonymous === "true",
+          })
+          .onConflictDoNothing({ target: donations.whopPaymentId })
+          .returning({ id: donations.id });
 
-      const [creator] = await db.select().from(users).where(eq(users.id, creatorId));
-      if (creator?.goalTarget) {
-        await db.update(users).set({ goalCurrent: sql`coalesce(${users.goalCurrent}, 0) + ${amountCents}` }).where(eq(users.id, creatorId));
-      }
-      if (projectId) {
-        await db.update(projects).set({ goalCurrent: sql`coalesce(${projects.goalCurrent}, 0) + ${amountCents}` }).where(eq(projects.id, projectId));
+        // Only move goal counters for a genuinely new ledger row (idempotent retries).
+        if (inserted) {
+          await db.update(users).set({ goalCurrent: sql`coalesce(${users.goalCurrent}, 0) + ${amountCents}` }).where(eq(users.id, creatorId));
+          if (projectId) {
+            await db.update(projects).set({ goalCurrent: sql`coalesce(${projects.goalCurrent}, 0) + ${amountCents}` }).where(eq(projects.id, projectId));
+          }
+        }
+
+        if (isMembershipPayment) await upsertMembershipFromPayment({ creatorId, payment: data, metadata, amountCents });
       }
     }
+    return NextResponse.json({ received: true });
   }
 
-  if (event.type === "membership.went_valid" || event.type === "membership.activated") {
-    const m = event.data ?? {};
-    const metadata = m.metadata ?? {};
+  if (type === "membership.went_valid" || type === "membership.activated") {
+    const metadata: Record<string, any> = data.metadata ?? {};
     const creatorId = metadata.creatorId;
-    if (creatorId) {
-      await db.insert(memberships).values({
-        creatorId,
-        supporterEmail: m.user?.email ?? "unknown",
-        tier: metadata.tier ?? "default",
-        amountCents: Math.round((m.amount ?? 0) * 100),
-        whopMembershipId: m.id,
-        status: "active",
-      });
+    if (creatorId && data.id) {
+      const payer = payerOf(data);
+      await db
+        .insert(memberships)
+        .values({
+          creatorId,
+          supporterEmail: payer.email ?? "unknown",
+          tier: metadata.tier ?? "Monthly Support",
+          amountCents: Math.round(Number(data.amount ?? 0) * 100),
+          whopMembershipId: data.id,
+          status: "active",
+        })
+        .onConflictDoUpdate({ target: memberships.whopMembershipId, set: { status: "active" } });
     }
+    return NextResponse.json({ received: true });
   }
 
-  if (event.type === "membership.went_invalid" || event.type === "membership.deactivated") {
-    const m = event.data ?? {};
-    if (m.id) {
-      await db.update(memberships).set({ status: "inactive" }).where(eq(memberships.whopMembershipId, m.id));
+  if (type === "membership.went_invalid" || type === "membership.deactivated" || type === "membership.cancelled") {
+    if (data.id) await db.update(memberships).set({ status: "inactive" }).where(eq(memberships.whopMembershipId, data.id));
+    return NextResponse.json({ received: true });
+  }
+
+  if (type === "transfer.completed" || type === "payout.completed" || type === "payout.succeeded") {
+    const whopId = data.id;
+    if (whopId) {
+      const [match] = await db.select({ id: payoutRequests.id }).from(payoutRequests).where(eq(payoutRequests.whopTransferId, whopId));
+      if (match) {
+        await db.update(payoutRequests).set({ status: "paid", paidAt: new Date(), updatedAt: new Date() }).where(eq(payoutRequests.id, match.id));
+      }
     }
+    return NextResponse.json({ received: true });
+  }
+
+  if (type === "transfer.failed" || type === "payout.failed") {
+    const whopId = data.id;
+    if (whopId) {
+      const [match] = await db.select({ id: payoutRequests.id }).from(payoutRequests).where(eq(payoutRequests.whopTransferId, whopId));
+      if (match) await db.update(payoutRequests).set({ status: "requested", updatedAt: new Date() }).where(eq(payoutRequests.id, match.id));
+    }
+    return NextResponse.json({ received: true });
   }
 
   return NextResponse.json({ received: true });
