@@ -29,7 +29,9 @@ async function cropImageToFile(imageSrc: string, area: Area, target: CropTarget)
   if (!ctx) throw new Error("Image cropping is not available in this browser.");
 
   const outputWidth = target === "avatar" ? 512 : 1600;
-  const outputHeight = target === "avatar" ? 512 : 600;
+  // Live cover renders at 820x160 (approx 5.125:1) on desktop. Crop to that
+  // ratio so object-fit: cover on the public page never re-crops the image.
+  const outputHeight = target === "avatar" ? 512 : Math.round(1600 / (820 / 160));
   canvas.width = outputWidth;
   canvas.height = outputHeight;
 
@@ -68,7 +70,7 @@ export function ImageCropDialog({ imageSrc, target, onCancel, onConfirm }: Image
         <header>
           <div>
             <h3>{isAvatar ? "Crop profile picture" : "Crop banner"}</h3>
-            <p>Drag to reposition and use the slider to zoom. {isAvatar ? "A square works best." : "A wide crop works best."}</p>
+            <p>Drag to reposition and use the slider to zoom. {isAvatar ? "A square works best." : "This matches your live page banner exactly."}</p>
           </div>
           <button type="button" onClick={onCancel} aria-label="Cancel cropping"><X size={17} /></button>
         </header>
@@ -78,7 +80,7 @@ export function ImageCropDialog({ imageSrc, target, onCancel, onConfirm }: Image
             image={imageSrc}
             crop={crop}
             zoom={zoom}
-            aspect={isAvatar ? 1 : 8 / 3}
+            aspect={isAvatar ? 1 : 820 / 160}
             onCropChange={setCrop}
             onCropComplete={(_, croppedArea) => setArea(croppedArea)}
             onZoomChange={setZoom}

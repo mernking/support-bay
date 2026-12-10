@@ -148,17 +148,33 @@ export function SettingsForm({
         <div className="dash-panel-head"><h2 className="dash-panel-title">Your creator details</h2><Link href={`/u/${username}`} target="_blank" className="dash-panel-link">Preview <ExternalLink size={12} /></Link></div>
 
         <div className="profile-image-settings">
-          <div className="profile-image-card">
-            <div className="profile-banner-preview">
-              {bannerUrl ? <img src={bannerUrl} alt="" /> : <span className="profile-banner-fallback">Your banner will appear here</span>}
-              {uploadingKind === "banner" && <span className="profile-image-busy"><LoaderCircle size={16} className="spin" /> Uploading…</span>}
+          {/* Live-accurate preview: mirrors /u/[username] hero (820px wrap, 160px cover, overlapping avatar). */}
+          <div className="profile-live-preview" aria-label="Live preview of your creator page hero">
+            <div className="profile-live-cover">
+              {bannerUrl ? <img className="profile-live-banner" src={bannerUrl} alt="" /> : <><span className="creator-cover-sun" /><span className="creator-cover-hill creator-cover-hill-back" /><span className="creator-cover-hill creator-cover-hill-front" /><span className="creator-cover-label">A CREATOR, SUPPORTED</span></>}
+              {uploadingKind === "banner" && <span className="profile-image-busy"><LoaderCircle size={15} className="spin" /> Uploading…</span>}
             </div>
+            <div className="profile-live-details">
+              <span className="profile-live-avatar">
+                {avatarUrl ? <img src={avatarUrl} alt="" /> : name.slice(0, 1).toUpperCase()}
+                {uploadingKind === "avatar" && <span className="profile-image-busy avatar-busy"><LoaderCircle size={14} className="spin" /> Uploading…</span>}
+              </span>
+              <div className="profile-live-heading">
+                <div><strong>{name || "Your name"}</strong><small>@{username}</small></div>
+                <span className="profile-live-badge">Creator</span>
+              </div>
+              <p className="profile-live-bio">{bio || "Your bio will appear here on your live page."}</p>
+            </div>
+          </div>
+          <p className="profile-live-note">This is exactly how your banner and picture appear on your live page.</p>
+
+          <div className="profile-image-card">
             <div className="profile-image-row">
               <button type="button" className="profile-image-button" onClick={() => bannerInputRef.current?.click()} disabled={uploadingKind !== null}>
                 <ImagePlus size={14} /> {bannerUrl ? "Change banner" : "Add banner"}
               </button>
               {bannerUrl && <button type="button" className="profile-image-remove" onClick={() => removeImage("banner")} disabled={removingKind !== null}>{removingKind === "banner" ? <LoaderCircle size={13} className="spin" /> : <Trash2 size={13} />} Remove</button>}
-              <small>Wide crop · JPG, PNG, WebP or GIF · max 8 MB</small>
+              <small>Matches your live banner (820 × 160) · JPG, PNG, WebP or GIF · max 8 MB</small>
             </div>
             <input ref={bannerInputRef} className="sr-only" type="file" accept="image/*" onChange={(event) => { openCrop(event.target.files?.[0], "banner"); event.target.value = ""; }} />
           </div>
@@ -170,7 +186,7 @@ export function SettingsForm({
             </span>
             <div>
               <strong>Profile picture</strong>
-              <p>Square crop, shown on your creator page and projects.</p>
+              <p>Square crop, shown on your creator page and projects. The preview above shows it at live size.</p>
               <div className="profile-image-row compact">
                 <button type="button" className="profile-image-button" onClick={() => avatarInputRef.current?.click()} disabled={uploadingKind !== null}>
                   <Camera size={14} /> {avatarUrl ? "Change picture" : "Add picture"}
