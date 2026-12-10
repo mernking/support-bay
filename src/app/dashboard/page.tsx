@@ -3,8 +3,9 @@ import { ArrowRight, Heart, Sparkles } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { users, donations, memberships } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { users } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { getCreatorEarnings } from "@/lib/creator-payouts";
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
@@ -12,15 +13,14 @@ export default async function DashboardHome() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
-  const [[user], recent, allMemberships] = await Promise.all([
+  const [[user], earnings] = await Promise.all([
     db.select().from(users).where(eq(users.id, session.user.id)),
-    db.select().from(donations).where(eq(donations.creatorId, session.user.id)).orderBy(desc(donations.createdAt)).limit(20),
-    db.select().from(memberships).where(eq(memberships.creatorId, session.user.id)),
+    getCreatorEarnings(session.user.id),
   ]);
-  const completed = recent.filter((donation) => donation.status === "completed");
-  const total = completed.reduce((sum, donation) => sum + donation.amountCents, 0);
-  const supporters = new Set(completed.map((donation) => donation.supporterEmail).filter(Boolean)).size;
-  const activeMemberships = allMemberships.filter((membership) => membership.status === "active").length;
+  const completed = earnings.paid;
+  const total = earnings.paidTotalCents;
+  const supporters = earnings.supporters;
+  const activeMemberships = earnings.activeMemberships.length;
   const firstName = user?.name.split(" ")[0] || "creator";
 
   return (
@@ -36,13 +36,13 @@ export default async function DashboardHome() {
       </section>
 
       <section className="dash-stat-grid" aria-label="Your support overview">
-        <article className="dash-stat"><p className="dash-stat-label">Total support received</p><p className="dash-stat-value">{money(total)}</p><p className="dash-stat-note">From completed one-time support</p></article>
+        <article className="dash-stat"><p className="dash-stat-label">Total support received</p><p className="dash-stat-value">{money(total)}</p><p className="dash-stat-note">All completed support, including renewals</p></article>
         <article className="dash-stat"><p className="dash-stat-label">Your supporters</p><p className="dash-stat-value">{supporters}</p><p className="dash-stat-note">People who’ve backed your work</p></article>
         <article className="dash-stat"><p className="dash-stat-label">Active memberships</p><p className="dash-stat-value">{activeMemberships}</p><p className="dash-stat-note">People supporting you each month</p></article>
       </section>
 
       <section className="dash-panel">
-        <div className="dash-panel-head"><h2 className="dash-panel-title">Recent support</h2><Link href="/dashboard/analytics" className="dash-panel-link">See analytics <ArrowRight size={13} /></Link></div>
+        <div className="dash-panel-head"><h2 className="dash-panel-title">Recent support</h2><Link href="/dashboard/payments" className="dash-panel-link">See payments <ArrowRight size={13} /></Link></div>
         {completed.length ? <div className="overflow-x-auto"><table className="dash-table"><thead><tr><th>SUPPORTER</th><th>MESSAGE</th><th>DATE</th><th>AMOUNT</th></tr></thead><tbody>
           {completed.slice(0, 8).map((donation) => {
             const name = donation.isAnonymous ? "Anonymous" : donation.supporterName || "A supporter";

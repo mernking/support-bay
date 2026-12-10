@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { BarChart3, ExternalLink, FolderKanban, Heart, House, LogOut, Menu, Settings, Users, X } from "lucide-react";
+import { BarChart3, ExternalLink, FolderKanban, Heart, Wallet, House, LogOut, Menu, Settings, Users, X } from "lucide-react";
 import { useState } from "react";
 
 const navigation = [
@@ -11,6 +11,7 @@ const navigation = [
   { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/dashboard/projects", label: "Projects", icon: FolderKanban },
   { href: "/dashboard/memberships", label: "Memberships", icon: Users },
+  { href: "/dashboard/payments", label: "Payments", icon: Wallet },
   { href: "/dashboard/settings", label: "Page settings", icon: Settings },
 ];
 

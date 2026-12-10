@@ -1,7 +1,6 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { donations, memberships } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { getCreatorEarnings } from "@/lib/creator-payouts";
 import { redirect } from "next/navigation";
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -10,14 +9,11 @@ export default async function AnalyticsPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
-  const [allDonations, allMemberships] = await Promise.all([
-    db.select().from(donations).where(eq(donations.creatorId, session.user.id)).orderBy(desc(donations.createdAt)),
-    db.select().from(memberships).where(eq(memberships.creatorId, session.user.id)),
-  ]);
-  const completed = allDonations.filter((donation) => donation.status === "completed");
-  const total = completed.reduce((sum, donation) => sum + donation.amountCents, 0);
-  const activeMemberships = allMemberships.filter((membership) => membership.status === "active");
-  const supporters = new Set(completed.map((donation) => donation.supporterEmail).filter(Boolean)).size;
+  const earnings = await getCreatorEarnings(session.user.id);
+  const completed = earnings.paid;
+  const total = earnings.paidTotalCents;
+  const activeMemberships = earnings.activeMemberships;
+  const supporters = earnings.supporters;
   const monthly = Array.from({ length: 6 }, (_, index) => {
     const date = new Date();
     date.setDate(1);
@@ -33,7 +29,7 @@ export default async function AnalyticsPage() {
     <div className="dash-page">
       <div className="dash-heading"><div><p className="dash-overline">Your creator space</p><h1 className="dash-title">Analytics</h1><p className="dash-summary">A closer look at the support your community has sent your way.</p></div></div>
       <section className="dash-stat-grid" aria-label="Support statistics">
-        <article className="dash-stat"><p className="dash-stat-label">Total support</p><p className="dash-stat-value">{money(total)}</p><p className="dash-stat-note">Completed one-time support</p></article>
+        <article className="dash-stat"><p className="dash-stat-label">Total support</p><p className="dash-stat-value">{money(total)}</p><p className="dash-stat-note">All completed support, including renewals</p></article>
         <article className="dash-stat"><p className="dash-stat-label">Unique supporters</p><p className="dash-stat-value">{supporters}</p><p className="dash-stat-note">A growing circle of kind humans</p></article>
         <article className="dash-stat"><p className="dash-stat-label">Monthly members</p><p className="dash-stat-value">{activeMemberships.length}</p><p className="dash-stat-note">Active recurring support</p></article>
       </section>
@@ -46,7 +42,7 @@ export default async function AnalyticsPage() {
       </section>
 
       <section className="dash-panel mt-4">
-        <div className="dash-panel-head"><h2 className="dash-panel-title">Recent support</h2><span className="dash-summary">{completed.length} completed</span></div>
+        <div className="dash-panel-head"><h2 className="dash-panel-title">Recent support</h2><span className="dash-summary">{completed.length} completed · showing latest 8</span></div>
         {completed.length ? <ul className="dash-list">{completed.slice(0, 8).map((donation) => {
           const name = donation.isAnonymous ? "Anonymous supporter" : donation.supporterName || "A supporter";
           return <li className="dash-list-item" key={donation.id}><span className="dash-person-avatar">{name.slice(0, 1).toUpperCase()}</span><span className="dash-list-copy"><strong>{name}</strong><small>{donation.message || "Sent you a little love"} · {new Date(donation.createdAt).toLocaleDateString()}</small></span><span className="dash-list-amount">{money(donation.amountCents)}</span></li>;
