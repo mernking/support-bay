@@ -30,8 +30,8 @@ export function SupportForm({ creatorId, creatorName, projectId, allowMembership
         body: JSON.stringify({ creatorId, ...(projectId ? { projectId } : {}), amountCents, message, anonymous, membership }),
       });
       const result = await response.json();
-      if (!response.ok || !result.url) throw new Error(result.error || "Checkout couldn’t be started. Please try again.");
-      window.location.assign(result.url);
+      if (!response.ok || !result.purchase_url) throw new Error(result.error || "Checkout couldn’t be started. Please try again.");
+      window.location.assign(result.purchase_url);
     } catch (checkoutError) {
       setError(checkoutError instanceof Error ? checkoutError.message : "Checkout couldn’t be started. Please try again.");
       setIsLoading(false);

@@ -1,0 +1,3 @@
+- [SupportBay Setup](MEMORY.md.supportbay-setup.md) — Initial project scaffold, auth, dashboard, Whop integration
+- [SupportBay API](MEMORY.md.supportbay-api.md) — Checkout route, webhook handler, env vars
+- [Whop SDK Patterns](MEMORY.md.supportbay-whop-patterns.md) — Notes on accepted API versions, endpoint patterns, key setup
