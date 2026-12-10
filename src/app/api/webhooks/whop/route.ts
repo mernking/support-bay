@@ -6,6 +6,33 @@ import crypto from "crypto";
 
 const SECRET = process.env.WHOP_WEBHOOK_SECRET ?? "";
 
+async function upsertMembershipFromPayment({
+  creatorId,
+  payment,
+  metadata,
+  amountCents,
+}: {
+  creatorId: string;
+  payment: any;
+  metadata: Record<string, any>;
+  amountCents: number;
+}) {
+  const whopMembershipId = payment.membership_id ?? payment.membershipId ?? payment.membership?.id ?? null;
+  const supporterEmail = payment.user?.email ?? payment.email ?? "unknown";
+  if (!whopMembershipId) return;
+  await db.insert(memberships).values({
+    creatorId,
+    supporterEmail,
+    tier: metadata.tier ?? "Monthly Support",
+    amountCents,
+    whopMembershipId,
+    status: "active",
+  }).onConflictDoUpdate({
+    target: memberships.whopMembershipId,
+    set: { status: "active", amountCents, supporterEmail },
+  });
+}
+
 function verifySignature(body: string, signature: string): boolean {
   if (!SECRET) return true; // dev mode
   const expected = crypto.createHmac("sha256", SECRET).update(body).digest("hex");
@@ -36,9 +63,11 @@ export async function POST(req: NextRequest) {
     const metadata = payment.metadata ?? {};
     const creatorId = metadata.creatorId;
     const requestedProjectId = metadata.projectId;
-    const amount = payment.amount ?? 0;
+    const amount = Number(payment.amount ?? 0);
+    const isMembershipPayment = metadata.kind === "membership" || Boolean(payment.membership_id) || Boolean(payment.membershipId);
+    const amountCents = Math.round(amount * 100);
 
-    if (creatorId) {
+    if (creatorId && amountCents > 0) {
       const [project] = requestedProjectId
         ? await db.select({ id: projects.id, creatorId: projects.creatorId }).from(projects).where(eq(projects.id, requestedProjectId))
         : [];
@@ -48,19 +77,21 @@ export async function POST(req: NextRequest) {
         projectId,
         supporterEmail: payment.user?.email ?? null,
         supporterName: payment.user?.name ?? null,
-        amountCents: Math.round(amount * 100),
+        amountCents,
         message: metadata.message ?? null,
-        whopPaymentId: payment.id,
+        whopPaymentId: payment.id ?? null,
         status: "completed",
         isAnonymous: metadata.anonymous === "true",
-      });
+      }).onConflictDoNothing();
+
+      if (isMembershipPayment) await upsertMembershipFromPayment({ creatorId, payment, metadata, amountCents });
 
       const [creator] = await db.select().from(users).where(eq(users.id, creatorId));
       if (creator?.goalTarget) {
-        await db.update(users).set({ goalCurrent: sql`coalesce(${users.goalCurrent}, 0) + ${Math.round(amount * 100)}` }).where(eq(users.id, creatorId));
+        await db.update(users).set({ goalCurrent: sql`coalesce(${users.goalCurrent}, 0) + ${amountCents}` }).where(eq(users.id, creatorId));
       }
       if (projectId) {
-        await db.update(projects).set({ goalCurrent: sql`coalesce(${projects.goalCurrent}, 0) + ${Math.round(amount * 100)}` }).where(eq(projects.id, projectId));
+        await db.update(projects).set({ goalCurrent: sql`coalesce(${projects.goalCurrent}, 0) + ${amountCents}` }).where(eq(projects.id, projectId));
       }
     }
   }
