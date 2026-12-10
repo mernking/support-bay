@@ -21,34 +21,73 @@ type CheckoutInput = {
   anonymous?: boolean;
 };
 
-let cachedProductId: string | null = null;
 
-async function getOrCreateSupportProduct(companyId: string) {
+function firstName(full?: string | null) {
+  const name = (full ?? "").trim();
+  return name ? name.split(/\s+/)[0] : "";
+}
+
+function clip(value: string, max: number) {
+  const clean = value.replace(/\s+/g, " ").trim();
+  return clean.length > max ? clean.slice(0, max).trim() : clean;
+}
+
+/**
+ * What supporters see on the Whop checkout page.
+ * General support is named for the CREATOR; project support is named for the PROJECT.
+ * Examples: "Support David Chi", "Support: My New Album", "Monthly: David Chi".
+ */
+function checkoutTitles(input: CheckoutInput) {
+  const creator = clip(input.creatorName ?? "", 80) || "this creator";
+  const creatorFirst = firstName(creator) || creator;
+  const project = clip(input.projectTitle ?? "", 80);
+
+  if (input.membership) {
+    return {
+      // Product title drives Whop's "Subscribe to …" heading for renewals.
+      productTitle: clip(`Monthly support for ${creator}`, 80),
+      variantTitle: clip(`Monthly: ${creatorFirst}`, 30),
+      description: clip(`Monthly support for ${creator} on SupportBay.`, 200),
+    };
+  }
+  if (project) {
+    return {
+      productTitle: clip(`Support: ${project}`, 80),
+      variantTitle: clip(`Support: ${project}`, 120),
+      description: clip(`Support the project “${project}” by ${creator} on SupportBay.`, 200),
+    };
+  }
+  return {
+    productTitle: clip(`Support ${creator}`, 80),
+    variantTitle: clip(`Support ${creator}`, 120),
+    description: clip(`Support ${creator} on SupportBay.`, 200),
+  };
+}
+
+async function getOrCreateSupportProduct(companyId: string, preferredTitle: string, description: string) {
   const configured = process.env.WHOP_PRODUCT_ID?.trim();
-  if (configured) return configured;
-  if (cachedProductId) return cachedProductId;
+  // An explicitly configured product always wins (self-hosted operators may pin one).
+  if (configured && !preferredTitle) return configured;
 
-  // Renewal variants require product details. Reuse a dedicated product so
-  // monthly plans can be created without asking the supporter for anything.
+  // Renewal variants require product details, and Whop heads the checkout with
+  // the PRODUCT title ("Subscribe to …"). So each monthly checkout gets/reuses
+  // a product named for its creator — general support shows the creator,
+  // never the generic platform name.
   try {
     const products = await whop.products.list({ account_id: companyId });
-    const existing = (products.data ?? []).find((p: any) => p?.title === "SupportBay Monthly Support");
-    if (existing?.id) {
-      cachedProductId = existing.id;
-      return existing.id;
-    }
+    const existing = (products.data ?? []).find((prod: any) => prod?.title === preferredTitle);
+    if (existing?.id) return existing.id as string;
   } catch {
     // Fall through to create.
   }
 
   const product = await whop.products.create({
     account_id: companyId,
-    title: "SupportBay Monthly Support",
-    description: "Monthly support for creators on SupportBay.",
+    title: preferredTitle,
+    description,
     visibility: "hidden",
   } as any);
-  cachedProductId = (product as any).id as string;
-  return cachedProductId;
+  return (product as any).id as string;
 }
 
 export async function createWhopCheckout(input: CheckoutInput) {
@@ -59,7 +98,8 @@ export async function createWhopCheckout(input: CheckoutInput) {
   }
 
   const price = input.amountCents / 100;
-  const productId = input.membership ? await getOrCreateSupportProduct(companyId) : undefined;
+  const titles = checkoutTitles(input);
+  const productId = input.membership ? await getOrCreateSupportProduct(companyId, titles.productTitle, titles.description) : undefined;
 
   const checkout = await whop.checkoutConfigurations.create({
     account_id: companyId,
@@ -69,6 +109,9 @@ export async function createWhopCheckout(input: CheckoutInput) {
       creatorId: input.creatorId,
       ...(input.projectId ? { projectId: input.projectId } : {}),
       ...(input.membership ? { kind: "membership" } : { kind: "donation" }),
+      creatorName: input.creatorName ?? "",
+      ...(input.projectTitle ? { projectTitle: input.projectTitle } : {}),
+      checkoutTitle: titles.variantTitle,
       message: input.message ?? "",
       anonymous: String(input.anonymous ?? false),
     },
@@ -80,7 +123,8 @@ export async function createWhopCheckout(input: CheckoutInput) {
           billing_period: 30,
           renewal_price: price,
           currency: "usd",
-          title: "Monthly Support",
+          title: titles.variantTitle,
+          description: titles.description,
           visibility: "hidden",
         } as any
       : {
@@ -88,7 +132,8 @@ export async function createWhopCheckout(input: CheckoutInput) {
           billing_type: "one_time",
           initial_price: price,
           currency: "usd",
-          title: input.projectTitle ? `Support: ${input.projectTitle}`.slice(0, 120) : "One-time Support",
+          title: titles.variantTitle,
+          description: titles.description,
           visibility: "hidden",
         } as any,
   } as any);
