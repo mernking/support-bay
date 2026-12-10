@@ -5,6 +5,7 @@ const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 export type ProfileImageKind = "avatar" | "banner";
+export type ProjectImageKind = "project-banner";
 
 export function validateProfileImage(file: File) {
   if (!ALLOWED_TYPES.has(file.type)) {
@@ -63,4 +64,18 @@ export async function deleteStoredProfileImage(publicUrl: string | null | undefi
   if (index < 0) return;
   const path = decodeURIComponent(publicUrl.slice(index + marker.length).split("?")[0]);
   if (path) await supabase.storage.from(PROFILE_IMAGES_BUCKET).remove([path]);
+}
+
+export async function uploadProjectBanner({ userId, projectId, file }: { userId: string; projectId: string; file: File }): Promise<string> {
+  validateProfileImage(file);
+  const supabase = getSupabaseServerClient();
+  if (!supabase) throw new Error("Supabase Storage is not configured. Add SUPABASE_URL and SUPABASE_SECRETE to .env.local.");
+  const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  const path = `${userId}/projects/${projectId}-${Date.now()}.${extension}`;
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const { error } = await supabase.storage.from(PROFILE_IMAGES_BUCKET).upload(path, bytes, { contentType: file.type, cacheControl: "3600", upsert: false });
+  if (error) throw new Error(`Supabase Storage upload failed (${error.message}).`);
+  const { data } = supabase.storage.from(PROFILE_IMAGES_BUCKET).getPublicUrl(path);
+  if (!data?.publicUrl) throw new Error("Supabase did not return a public image URL.");
+  return data.publicUrl;
 }

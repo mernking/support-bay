@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Check, Eye, MessageCircle, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { ArrowUpRight, Check, Eye, ImagePlus, LoaderCircle, MessageCircle, Plus, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { ImageCropDialog } from "./image-crop-dialog";
 import { useRouter } from "next/navigation";
 
 export type ManagedProject = {
@@ -11,6 +12,7 @@ export type ManagedProject = {
   body: string;
   goalTarget: number | null;
   goalCurrent: number;
+  imageUrl: string | null;
   commentsEnabled: boolean;
   createdAt: string;
 };
@@ -23,6 +25,10 @@ export function ProjectManager({ initialProjects }: { initialProjects: ManagedPr
   const [commentsEnabled, setCommentsEnabled] = useState(true);
   const [error, setError] = useState("");
   const [isCreating, setIsCreating] = useState(false);
+  const [cropProjectId, setCropProjectId] = useState<string | null>(null);
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const [imageBusyId, setImageBusyId] = useState<string | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
   async function createProject(event: React.FormEvent<HTMLFormElement>) {
@@ -46,6 +52,59 @@ export function ProjectManager({ initialProjects }: { initialProjects: ManagedPr
       setError(createError instanceof Error ? createError.message : "Your project could not be published.");
     } finally {
       setIsCreating(false);
+    }
+  }
+
+
+  function chooseProjectImage(projectId: string) {
+    setCropProjectId(projectId);
+    imageInputRef.current?.click();
+  }
+
+  function handleProjectImageChosen(file: File | undefined) {
+    if (!file || !cropProjectId) return;
+    if (!file.type.startsWith("image/")) { setError("Please choose an image file."); return; }
+    if (file.size > 8 * 1024 * 1024) { setError("That image is too large. Choose one smaller than 8 MB."); return; }
+    const reader = new FileReader();
+    reader.onload = () => { if (typeof reader.result === "string") setCropSrc(reader.result); };
+    reader.readAsDataURL(file);
+  }
+
+  async function uploadProjectImage(file: File) {
+    if (!cropProjectId) return;
+    const projectId = cropProjectId;
+    setCropSrc(null);
+    setCropProjectId(null);
+    setError("");
+    setImageBusyId(projectId);
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+      const response = await fetch(`/api/projects/${projectId}/image`, { method: "POST", body: formData });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Image upload failed.");
+      setProjects((current) => current.map((item) => item.id === projectId ? { ...item, imageUrl: result.url } : item));
+      router.refresh();
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Image upload failed.");
+    } finally {
+      setImageBusyId(null);
+    }
+  }
+
+  async function removeProjectImage(project: ManagedProject) {
+    setError("");
+    setImageBusyId(project.id);
+    try {
+      const response = await fetch(`/api/projects/${project.id}/image`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Image removal failed.");
+      setProjects((current) => current.map((item) => item.id === project.id ? { ...item, imageUrl: null } : item));
+      router.refresh();
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : "Image removal failed.");
+    } finally {
+      setImageBusyId(null);
     }
   }
 
@@ -96,10 +155,12 @@ export function ProjectManager({ initialProjects }: { initialProjects: ManagedPr
       <section className="dash-panel dash-projects-list">
         <div className="dash-panel-head"><div><h2 className="dash-panel-title">Your projects</h2><p className="dash-summary">{projects.length} {projects.length === 1 ? "project" : "projects"} shared with your community</p></div></div>
         {!projects.length ? <div className="dash-empty"><strong>Your next project starts with a post.</strong>Tell your community what you’re making and let them be part of it.</div> : <div className="dash-project-items">{projects.map((project) => <article className="dash-project-item" key={project.id}>
-          <div className="dash-project-copy"><span className="dash-project-kicker">PROJECT · {new Date(project.createdAt).toLocaleDateString("en", { month: "short", day: "numeric" })}</span><h3>{project.title}</h3><p>{project.body}</p>{project.goalTarget ? <small className="dash-project-goal">${(project.goalCurrent / 100).toFixed(2)} raised of ${(project.goalTarget / 100).toFixed(2)}</small> : null}</div>
-          <div className="dash-project-tools"><Link href={`/projects/${project.id}`} target="_blank" aria-label={`View ${project.title}`} title="View project"><Eye size={15} /></Link><button onClick={() => toggleComments(project)} aria-label={`${project.commentsEnabled ? "Disable" : "Enable"} comments for ${project.title}`} title={project.commentsEnabled ? "Comments on" : "Comments off"}><MessageCircle size={15} className={project.commentsEnabled ? "is-on" : ""} />{project.commentsEnabled && <Check size={10} className="dash-project-check" />}</button><button onClick={() => removeProject(project)} aria-label={`Delete ${project.title}`} title="Delete project"><Trash2 size={14} /></button><Link href={`/projects/${project.id}`} target="_blank" className="dash-project-open">Open <ArrowUpRight size={12} /></Link></div>
+          <div className="dash-project-copy">{project.imageUrl ? <img className="dash-project-thumb" src={project.imageUrl} alt="" /> : <span className="dash-project-thumb dash-project-thumb-default" aria-hidden="true"><ImagePlus size={16} /></span>}<span className="dash-project-kicker">PROJECT · {new Date(project.createdAt).toLocaleDateString("en", { month: "short", day: "numeric" })}</span><h3>{project.title}</h3><p>{project.body}</p>{project.goalTarget ? <span className="dash-project-goal-wrap"><small className="dash-project-goal">${(project.goalCurrent / 100).toFixed(2)} raised of ${(project.goalTarget / 100).toFixed(2)}</small><span className="dash-project-goal-track"><span style={{ width: `${Math.min(100, Math.round((project.goalCurrent / project.goalTarget) * 100))}%` }} /></span></span> : <small className="dash-project-nogoal">No funding goal yet — supporters can still give.</small>}</div>
+          <div className="dash-project-tools"><button onClick={() => chooseProjectImage(project.id)} aria-label={`${project.imageUrl ? "Change" : "Add"} image for ${project.title}`} title={project.imageUrl ? "Change project image" : "Add project image"} disabled={imageBusyId !== null}>{imageBusyId === project.id ? <LoaderCircle size={14} className="spin" /> : <ImagePlus size={14} />}</button>{project.imageUrl && <button onClick={() => removeProjectImage(project)} aria-label={`Remove image from ${project.title}`} title="Remove project image" disabled={imageBusyId !== null}><Trash2 size={13} /></button>}<Link href={`/projects/${project.id}`} target="_blank" aria-label={`View ${project.title}`} title="View project"><Eye size={15} /></Link><button onClick={() => toggleComments(project)} aria-label={`${project.commentsEnabled ? "Disable" : "Enable"} comments for ${project.title}`} title={project.commentsEnabled ? "Comments on" : "Comments off"}><MessageCircle size={15} className={project.commentsEnabled ? "is-on" : ""} />{project.commentsEnabled && <Check size={10} className="dash-project-check" />}</button><button onClick={() => removeProject(project)} aria-label={`Delete ${project.title}`} title="Delete project"><Trash2 size={14} /></button><Link href={`/projects/${project.id}`} target="_blank" className="dash-project-open">Open <ArrowUpRight size={12} /></Link></div>
         </article>)}</div>}
       </section>
+      <input ref={imageInputRef} className="sr-only" type="file" accept="image/*" onChange={(event) => { handleProjectImageChosen(event.target.files?.[0]); event.target.value = ""; }} />
+      {cropSrc && cropProjectId && <ImageCropDialog imageSrc={cropSrc} target="banner" onCancel={() => { setCropSrc(null); setCropProjectId(null); }} onConfirm={uploadProjectImage} />}
     </div>
   );
 }

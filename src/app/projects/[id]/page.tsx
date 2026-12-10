@@ -32,7 +32,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <div className="project-public-grid">
           <div className="project-public-main">
             <article className="project-story-card">
-              <div className="project-story-cover"><span className="project-cover-sun" /><span className="project-cover-orbit" /><span className="project-cover-hill project-cover-hill-back" /><span className="project-cover-hill project-cover-hill-front" /><span className="project-cover-stamp"><Sparkles size={13} /> A PROJECT BY {creator.name.toUpperCase()}</span></div>
+              <div className="project-story-cover">{project.imageUrl ? <img className="project-story-image" src={project.imageUrl} alt="" /> : <><span className="project-cover-sun" /><span className="project-cover-orbit" /><span className="project-cover-hill project-cover-hill-back" /><span className="project-cover-hill project-cover-hill-front" /></>}<span className="project-cover-stamp"><Sparkles size={13} /> A PROJECT BY {creator.name.toUpperCase()}</span></div>
               <div className="project-story-content"><p className="project-published-date">SHARED {new Date(project.createdAt).toLocaleDateString("en", { month: "long", day: "numeric", year: "numeric" })}</p><h1>{project.title}</h1><p className="project-story-author">A project by <Link href={`/u/${creator.username}`}>{creator.name}</Link></p><div className="project-story-body">{project.body}</div>
                 <div className="project-story-footer"><span><Heart size={13} /> {supports.length} {supports.length === 1 ? "supporter" : "supporters"}</span>{project.commentsEnabled && <a href="#comments"><MessageCircle size={13} /> {commentRows.length} comments</a>}</div>
               </div>

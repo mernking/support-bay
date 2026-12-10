@@ -22,6 +22,7 @@ export const projects = pgTable("projects", {
   creatorId: uuid("creator_id").notNull().references(() => users.id),
   title: varchar("title", { length: 120 }).notNull(),
   body: text("body").notNull(),
+  imageUrl: text("image_url"),
   goalTarget: integer("goal_target"),
   goalCurrent: integer("goal_current").default(0),
   commentsEnabled: boolean("comments_enabled").default(true).notNull(),
@@ -77,4 +78,14 @@ export const embeds = pgTable("embeds", {
   type: varchar("type", { length: 20 }).notNull(),
   theme: varchar("theme", { length: 20 }).default("light").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const payoutRequests = pgTable("payout_requests", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  creatorId: uuid("creator_id").notNull().references(() => users.id),
+  amountCents: integer("amount_cents").notNull(),
+  status: varchar("status", { length: 20 }).default("requested").notNull(),
+  note: text("note"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
