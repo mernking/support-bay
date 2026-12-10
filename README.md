@@ -1,5 +1,5 @@
 # SupportBay
-
+![](image.png)
 An open-source donation/support platform (similar to Ko-fi / Buy Me a Coffee) powered by [Whop](https://whop.com) as the payment processor.
 
 ## Features
