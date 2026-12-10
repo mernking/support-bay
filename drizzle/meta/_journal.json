@@ -15,6 +15,13 @@
       "when": 1796752611418,
       "tag": "0001_dashing_grey_gargoyle",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796924224680,
+      "tag": "0002_lowly_celestials",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@next/env": "16.5.0",
+    "@supabase/supabase-js": "^2.120.0",
     "@whop/sdk": "^2.8.1",
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
@@ -23,6 +24,7 @@
     "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-easy-crop": "^6.2.5",
     "tailwind-merge": "^3.7.3",
     "whop-sdk": "0.0.1-security",
     "zod": "^4.6.7"

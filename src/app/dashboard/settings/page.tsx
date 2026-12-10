@@ -14,7 +14,7 @@ export default async function SettingsPage() {
   return (
     <div className="dash-page">
       <div className="dash-heading"><div><p className="dash-overline">Your creator space</p><h1 className="dash-title">Page settings</h1><p className="dash-summary">Make your creator page feel like you.</p></div></div>
-      <SettingsForm name={user.name} bio={user.bio ?? ""} goalTitle={user.goalTitle ?? ""} goalTarget={user.goalTarget} username={user.username} />
+      <SettingsForm name={user.name} bio={user.bio ?? ""} goalTitle={user.goalTitle ?? ""} goalTarget={user.goalTarget} username={user.username} avatarUrl={user.avatarUrl} bannerUrl={user.bannerUrl} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ export const users = pgTable("users", {
   username: varchar("username", { length: 50 }).notNull().unique(),
   bio: text("bio"),
   avatarUrl: text("avatar_url"),
+  bannerUrl: text("banner_url"),
   goalTitle: text("goal_title"),
   goalTarget: integer("goal_target"),
   goalCurrent: integer("goal_current").default(0),

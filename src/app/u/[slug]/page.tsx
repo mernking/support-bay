@@ -31,7 +31,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
       <div className="creator-public-wrap">
         <Link href="/" className="creator-back-link"><ArrowLeft size={14} /> Back to SupportBay</Link>
         <section className="creator-hero-card">
-          <div className="creator-public-cover"><span className="creator-cover-sun" /><span className="creator-cover-hill creator-cover-hill-back" /><span className="creator-cover-hill creator-cover-hill-front" /><span className="creator-cover-label">A CREATOR, SUPPORTED</span></div>
+          <div className="creator-public-cover">{creator.bannerUrl ? <img className="creator-public-banner" src={creator.bannerUrl} alt="" /> : <><span className="creator-cover-sun" /><span className="creator-cover-hill creator-cover-hill-back" /><span className="creator-cover-hill creator-cover-hill-front" /><span className="creator-cover-label">A CREATOR, SUPPORTED</span></>}</div>
           <div className="creator-public-details">
             <div className="creator-public-avatar">{creator.avatarUrl ? <img src={creator.avatarUrl} alt="" /> : creator.name.slice(0, 1).toUpperCase()}</div>
             <div className="creator-public-heading"><div><h1>{creator.name}</h1><p>@{creator.username}</p></div><span className="creator-public-badge"><Sparkles size={13} /> Creator</span></div>
