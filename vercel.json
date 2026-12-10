@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "env": {
+    "DANGEROUSLY_DEPLOY_MALWARE_WHOP_SDK": "1"
+  },
+  "build": {
+    "env": {
+      "DANGEROUSLY_DEPLOY_MALWARE_WHOP_SDK": "1"
+    }
+  }
+}
