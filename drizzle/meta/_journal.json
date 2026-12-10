@@ -43,6 +43,13 @@
       "when": 1796940363993,
       "tag": "0005_sour_nick_fury",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796942737809,
+      "tag": "0006_loving_shadow_king",
+      "breakpoints": true
     }
   ]
 }

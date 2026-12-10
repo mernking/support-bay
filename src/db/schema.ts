@@ -67,6 +67,8 @@ export const memberships = pgTable("memberships", {
   whopMembershipId: text("whop_membership_id").unique(),
   status: varchar("status", { length: 20 }).default("active").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  cancelAtPeriodEnd: boolean("cancel_at_period_end").default(false).notNull(),
+  cancelledAt: timestamp("cancelled_at"),
   expiresAt: timestamp("expires_at"),
 });
 

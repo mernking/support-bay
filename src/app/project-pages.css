@@ -131,3 +131,18 @@
 .dash-project-image-preview-tag{position:absolute;left:10px;bottom:10px;background:rgba(38,44,30,.85);color:#e8f3c8;font-size:8px;font-weight:650;padding:5px 8px;border-radius:99px}
 .dash-project-image-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dash-project-image-actions small{color:#96988e;font-size:8px;width:100%}
+.subscription-page .subscription-list{background:#fff;border:1px solid #e9e8e0;border-radius:10px;padding:6px 18px}
+.subscription-cancel-link{margin-top:10px;display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:#a65443;font-size:9px;font-weight:650;cursor:pointer;padding:0}
+.subscription-cancel-link:hover{text-decoration:underline}
+.subscription-cancel-confirm{margin-top:10px;display:grid;gap:8px;max-width:260px}
+.subscription-cancel-confirm p{font-size:9px;font-weight:650;color:#4c4e46;margin:0}
+.subscription-cancel-confirm>div{display:flex;gap:6px;flex-wrap:wrap}
+.subscription-cancel-confirm button{height:29px;padding:0 9px;border:1px solid #e3e2da;border-radius:5px;background:#30372a;color:#fff;font-size:8px;font-weight:650;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.subscription-cancel-confirm button.is-danger{background:#fff;color:#a65443;border-color:#ead9d2}
+.subscription-cancel-confirm button:last-child{background:#fff;color:#62645b}
+.subscription-cancel-confirm button:disabled{opacity:.6;cursor:wait}
+.subscription-cancel-confirm small{font-size:8px;line-height:1.5;color:#92948a}
+.subscription-creator-link{display:block;margin-top:8px;color:#6f8444;font-size:8px;font-weight:650}
+.subscription-ending-note{font-size:8px;color:#8a6d3b;margin-top:6px !important}
+.subscription-help{font-size:8px;color:#96988e;margin-top:14px}
+.subscription-empty{background:#fff;border:1px solid #e9e8e0;border-radius:10px}

@@ -133,8 +133,17 @@ export async function POST(req: NextRequest) {
           amountCents: Math.round(Number(data.amount ?? 0) * 100),
           whopMembershipId: data.id,
           status: "active",
+          cancelAtPeriodEnd: Boolean((data as any).cancel_at_period_end),
+          expiresAt: (data as any).current_period_end ? new Date((data as any).current_period_end) : null,
         })
-        .onConflictDoUpdate({ target: memberships.whopMembershipId, set: { status: "active" } });
+        .onConflictDoUpdate({
+          target: memberships.whopMembershipId,
+          set: {
+            status: "active",
+            cancelAtPeriodEnd: Boolean((data as any).cancel_at_period_end),
+            expiresAt: (data as any).current_period_end ? new Date((data as any).current_period_end) : undefined,
+          },
+        });
     }
     return NextResponse.json({ received: true });
   }
