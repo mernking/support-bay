@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { signOut } from "next-auth/react";
+import { useClerk } from "@clerk/nextjs";
 import { BarChart3, ExternalLink, FolderKanban, Heart, Wallet, House, LogOut, Menu, Settings, Users, X } from "lucide-react";
 import { useState } from "react";
 
@@ -22,6 +22,7 @@ type DashboardShellProps = {
 };
 
 export function DashboardShell({ children, name, username }: DashboardShellProps) {
+  const { signOut } = useClerk();
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -45,7 +46,7 @@ export function DashboardShell({ children, name, username }: DashboardShellProps
         <div className="dashboard-user">
           <span className="dashboard-user-avatar">{name.slice(0, 1).toUpperCase()}</span>
           <span className="dashboard-user-info"><b>{name}</b><small>Creator account</small></span>
-          <button onClick={() => signOut({ callbackUrl: "/" })} aria-label="Log out" title="Log out"><LogOut size={16} /></button>
+          <button onClick={() => signOut({ redirectUrl: "/" })} aria-label="Log out" title="Log out"><LogOut size={16} /></button>
         </div>
       </aside>
 

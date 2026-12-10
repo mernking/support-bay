@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getCurrentCreator } from "@/lib/current-creator";
 import { db } from "@/db";
 import { payoutRequests } from "@/db/schema";
 import { getCreatorEarnings } from "@/lib/creator-payouts";
@@ -13,12 +13,12 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Sign in to request a payout." }, { status: 401 });
+  const creator = await getCurrentCreator();
+  if (!creator) return NextResponse.json({ error: "Sign in to request a payout." }, { status: 401 });
 
   try {
     const { amountCents, note } = schema.parse(await req.json());
-    const earnings = await getCreatorEarnings(session.user.id);
+    const earnings = await getCreatorEarnings(creator.profile.id);
     if (amountCents > earnings.availableCents) {
       return NextResponse.json(
         { error: `You have $${(earnings.availableCents / 100).toFixed(2)} available. Request ${amountCents / 100} or less.` },
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
 
     const [request] = await db
       .insert(payoutRequests)
-      .values({ creatorId: session.user.id, amountCents, note: note?.trim() || null, status: "requested" })
+      .values({ creatorId: creator.profile.id, amountCents, note: note?.trim() || null, status: "requested" })
       .returning({ id: payoutRequests.id });
 
     // Money currently settles into the platform Whop company. If this creator

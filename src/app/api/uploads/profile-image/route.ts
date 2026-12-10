@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getCurrentCreator } from "@/lib/current-creator";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -9,8 +9,8 @@ import { z } from "zod";
 const kindSchema = z.enum(["avatar", "banner"]);
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Sign in to upload a profile image." }, { status: 401 });
+  const creator = await getCurrentCreator();
+  if (!creator) return NextResponse.json({ error: "Sign in to upload a profile image." }, { status: 401 });
 
   try {
     const form = await req.formData();
@@ -20,11 +20,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Choose an image to upload." }, { status: 400 });
     }
 
-    const [current] = await db.select({ avatarUrl: users.avatarUrl, bannerUrl: users.bannerUrl }).from(users).where(eq(users.id, session.user.id));
-    const publicUrl = await uploadProfileImage({ userId: session.user.id, kind: kind as ProfileImageKind, file });
+    const [current] = await db.select({ avatarUrl: users.avatarUrl, bannerUrl: users.bannerUrl }).from(users).where(eq(users.id, creator.profile.id));
+    const publicUrl = await uploadProfileImage({ userId: creator.profile.id, kind: kind as ProfileImageKind, file });
 
     const patch = kind === "avatar" ? { avatarUrl: publicUrl } : { bannerUrl: publicUrl };
-    await db.update(users).set({ ...patch, updatedAt: new Date() }).where(eq(users.id, session.user.id));
+    await db.update(users).set({ ...patch, updatedAt: new Date() }).where(eq(users.id, creator.profile.id));
 
     const previousUrl = kind === "avatar" ? current?.avatarUrl : current?.bannerUrl;
     if (previousUrl && previousUrl !== publicUrl) {
@@ -41,14 +41,14 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Sign in to remove a profile image." }, { status: 401 });
+  const creator = await getCurrentCreator();
+  if (!creator) return NextResponse.json({ error: "Sign in to remove a profile image." }, { status: 401 });
 
   try {
     const kind = kindSchema.parse(req.nextUrl.searchParams.get("kind"));
-    const [current] = await db.select({ avatarUrl: users.avatarUrl, bannerUrl: users.bannerUrl }).from(users).where(eq(users.id, session.user.id));
+    const [current] = await db.select({ avatarUrl: users.avatarUrl, bannerUrl: users.bannerUrl }).from(users).where(eq(users.id, creator.profile.id));
     const patch = kind === "avatar" ? { avatarUrl: null } : { bannerUrl: null };
-    await db.update(users).set({ ...patch, updatedAt: new Date() }).where(eq(users.id, session.user.id));
+    await db.update(users).set({ ...patch, updatedAt: new Date() }).where(eq(users.id, creator.profile.id));
 
     const previousUrl = kind === "avatar" ? current?.avatarUrl : current?.bannerUrl;
     await deleteStoredProfileImage(previousUrl).catch(() => undefined);

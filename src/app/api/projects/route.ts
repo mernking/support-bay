@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getCurrentCreator } from "@/lib/current-creator";
 import { db } from "@/db";
 import { projects } from "@/db/schema";
 import { z } from "zod";
@@ -12,12 +12,12 @@ const projectSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Sign in to publish a project." }, { status: 401 });
+  const creator = await getCurrentCreator();
+  if (!creator) return NextResponse.json({ error: "Sign in to publish a project." }, { status: 401 });
 
   try {
     const data = projectSchema.parse(await req.json());
-    const [project] = await db.insert(projects).values({ creatorId: session.user.id, ...data }).returning({ id: projects.id });
+    const [project] = await db.insert(projects).values({ creatorId: creator.profile.id, ...data }).returning({ id: projects.id });
     return NextResponse.json({ project }, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) return NextResponse.json({ error: error.issues[0]?.message ?? "Check your project details." }, { status: 400 });

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getCurrentCreator } from "@/lib/current-creator";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -13,8 +13,8 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const creator = await getCurrentCreator();
+  if (!creator) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
   const data = schema.parse(body);
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     bio: data.bio,
     goalTitle: data.goalTitle,
     goalTarget: data.goalTarget,
-  }).where(eq(users.id, session.user.id));
+  }).where(eq(users.id, creator.profile.id));
 
   return NextResponse.json({ ok: true });
 }

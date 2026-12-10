@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getCurrentCreator } from "@/lib/current-creator";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -6,10 +6,10 @@ import { eq } from "drizzle-orm";
 import { SettingsForm } from "@/components/dashboard/settings-form";
 
 export default async function SettingsPage() {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/login");
-  const [user] = await db.select().from(users).where(eq(users.id, session.user.id));
-  if (!user) redirect("/login");
+  const creator = await getCurrentCreator();
+  if (!creator) redirect("/sign-in");
+  const [user] = await db.select().from(users).where(eq(users.id, creator.profile.id));
+  if (!user) redirect("/sign-in");
 
   return (
     <div className="dash-page">

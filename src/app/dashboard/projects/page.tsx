@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getCurrentCreator } from "@/lib/current-creator";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { projects } from "@/db/schema";
@@ -6,9 +6,9 @@ import { desc, eq } from "drizzle-orm";
 import { ProjectManager, type ManagedProject } from "@/components/dashboard/project-manager";
 
 export default async function ProjectsPage() {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/login");
-  const creatorProjects = await db.select().from(projects).where(eq(projects.creatorId, session.user.id)).orderBy(desc(projects.createdAt));
+  const creator = await getCurrentCreator();
+  if (!creator) redirect("/sign-in");
+  const creatorProjects = await db.select().from(projects).where(eq(projects.creatorId, creator.profile.id)).orderBy(desc(projects.createdAt));
   const initialProjects: ManagedProject[] = creatorProjects.map((project) => ({ ...project, goalCurrent: project.goalCurrent ?? 0, createdAt: project.createdAt.toISOString() }));
 
   return (

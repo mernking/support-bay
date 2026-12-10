@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Heart, Sparkles } from "lucide-react";
-import { auth } from "@/lib/auth";
+import { getCurrentCreator } from "@/lib/current-creator";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -10,12 +10,12 @@ import { getCreatorEarnings } from "@/lib/creator-payouts";
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 export default async function DashboardHome() {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/login");
+  const creator = await getCurrentCreator();
+  if (!creator) redirect("/sign-in");
 
   const [[user], earnings] = await Promise.all([
-    db.select().from(users).where(eq(users.id, session.user.id)),
-    getCreatorEarnings(session.user.id),
+    db.select().from(users).where(eq(users.id, creator.profile.id)),
+    getCreatorEarnings(creator.profile.id),
   ]);
   const completed = earnings.paid;
   const total = earnings.paidTotalCents;

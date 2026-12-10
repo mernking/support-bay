@@ -2,6 +2,7 @@ import { pgTable, text, timestamp, uuid, integer, boolean, varchar } from "drizz
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
+  clerkId: text("clerk_id").unique(),
   email: varchar("email", { length: 255 }).notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   name: varchar("name", { length: 100 }).notNull(),
