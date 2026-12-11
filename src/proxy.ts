@@ -6,9 +6,13 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 // does not intercept it, Vercel serves the SPA HTML instead of JavaScript
 // ("Refused to execute script ... MIME type (text/html) is not executable").
 // frontendApiProxy: true makes that handling explicit on every hostname.
-export default clerkMiddleware({
+// Wrap so proxy failures are visible in Vercel function logs (the browser
+// only shows a bare 401). clerkMiddleware handles /__clerk internally.
+const clerkProxy = clerkMiddleware({
   frontendApiProxy: { enabled: true, path: "/__clerk" },
 });
+
+export default clerkProxy;
 
 export const config = {
   matcher: [

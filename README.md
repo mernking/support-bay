@@ -72,6 +72,11 @@ Copy `.env.example` to `.env.local` and fill in every required value. **Required
 - **Monthly subscriptions:** work out of the box (product auto-created) or set `WHOP_PRODUCT_ID`.
 - **Instant creator payouts:** set `WHOP_PAYOUT_DESTINATION_ID` (or connect each creator's own Whop company).
 
+> **Clerk on Vercel (`*.vercel.app`) — read this before deploying.** The Clerk SDK auto-enables its Frontend API proxy on Vercel production hostnames when the publishable key is **live** (`pk_live_…`), loading ClerkJS from `https://<your-domain>/__clerk/...`. This app handles that in `src/proxy.ts` (`frontendApiProxy: { enabled: true, path: "/__clerk" }` + a `/__clerk/(.*)` matcher). Two failure modes to recognize:
+> - **`Refused to execute script … MIME type ('text/html')`** — the proxy path returned your app's HTML. The middleware/proxy was not intercepting `/__clerk`.
+> - **`GET /__clerk/v1/environment … 401` + `dev_browser_unauthenticated`** — the proxy reached Clerk, but you deployed **development (`pk_test_…`/`sk_test_…`) keys**. Dev instances only authenticate browsers from localhost. Fix: in the [Clerk Dashboard](https://dashboard.clerk.com) promote/create a **production instance** for your app, copy its live keys into Vercel (`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_…`, `CLERK_SECRET_KEY=sk_live_…`), and redeploy. Local development keeps using test keys.
+>
+
 ## Security
 See security headers in `next.config.ts`. All payment data is handled by Whop; card data is never stored. Webhooks are verified with Whop's signing secret (Standard Webhooks) before any ledger write. The Supabase secret/service key and Clerk secret key are server-only.
 
