@@ -38,10 +38,10 @@ export default function SignInPage() {
   return (
     <AuthShell mode="login">
       <form onSubmit={handleSubmit} className="auth-sign-form">
-        <label className="auth-field"><span>Email address</span><input name="email" type="email" required autoComplete="email" /></label>
-        <label className="auth-field"><span>Password</span><input name="password" type="password" required autoComplete="current-password" /></label>
+        <label className="auth-field"><span>Email address</span><input className="auth-input" name="email" type="email" required autoComplete="email" /></label>
+        <label className="auth-field"><span>Password</span><input className="auth-input" name="password" type="password" required autoComplete="current-password" /></label>
         {error && <p className="auth-error" role="alert">{error}</p>}
-        <button className="auth-action" type="submit" disabled={isSubmitting}>{isSubmitting ? "Signing in…" : "Sign in"}</button>
+        <button className="auth-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? "Signing in…" : "Sign in"}</button>
         <p className="auth-switch">Don’t have an account? <a href="/sign-up">Create one</a></p>
       </form>
       {message && <p className="auth-hint">{message}</p>}
