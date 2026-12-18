@@ -41,9 +41,9 @@ export default function SignUpPage() {
     <AuthShell mode="signup">
       <form onSubmit={handleSubmit} className="auth-sign-form">
         <label className="auth-field"><span>Your name</span><input name="name" type="text" required autoComplete="name" /></label>
-        <label className="auth-field"><span>Username</span><input name="username" type="text" required minLength="3" maxLength="50" pattern="[a-zA-Z0-9_-]+" autoComplete="username" /></label>
+        <label className="auth-field"><span>Username</span><input name="username" type="text" required minLength={3} maxLength={50} pattern="[a-zA-Z0-9_-]+" autoComplete="username" /></label>
         <label className="auth-field"><span>Email address</span><input name="email" type="email" required autoComplete="email" /></label>
-        <label className="auth-field"><span>Password</span><input name="password" type="password" required minLength="8" autoComplete="new-password" /></label>
+        <label className="auth-field"><span>Password</span><input name="password" type="password" required minLength={8} autoComplete="new-password" /></label>
         {error && <p className="auth-error" role="alert">{error}</p>}
         <button className="auth-action" type="submit" disabled={isSubmitting}>{isSubmitting ? "Creating account…" : "Create account"}</button>
         <p className="auth-switch">Already have an account? <a href="/sign-in">Sign in</a></p>

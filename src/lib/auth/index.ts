@@ -35,7 +35,7 @@ export function signToken(payload: Record<string, unknown>): string {
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const signature = crypto
-    .createHmac("sha256", AUTH_SECRET)
+    .createHmac("sha256", AUTH_SECRET as string)
     .update(`${header}.${body}`)
     .digest("base64url");
   return `${header}.${body}.${signature}`;
@@ -48,7 +48,7 @@ export function verifyToken(token: string): Record<string, unknown> | null {
     if (!headerB64 || !bodyB64 || !sigB64) return null;
 
     const expected = crypto
-      .createHmac("sha256", AUTH_SECRET)
+      .createHmac("sha256", AUTH_SECRET as string)
       .update(`${headerB64}.${bodyB64}`)
       .digest("base64url");
     if (expected !== sigB64) return null;
@@ -62,9 +62,9 @@ export function verifyToken(token: string): Record<string, unknown> | null {
 }
 
 /** Get the current session userId from the cookie. */
-export function getSessionUserId(): string | null {
+export async function getSessionUserId(): Promise<string | null> {
   try {
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     const token = cookieStore.get(SESSION_COOKIE)?.value;
     if (!token) return null;
     const payload = verifyToken(token);
@@ -187,7 +187,7 @@ export async function createUser(data: {
 
 /** Get the current authenticated user (Server Components / API routes). */
 export async function getCurrentUser(): Promise<AuthUser | null> {
-  const userId = getSessionUserId();
+  const userId = await getSessionUserId();
   if (!userId) return null;
   return getUserById(userId);
 }
