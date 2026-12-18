@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Heart, Sparkles } from "lucide-react";
-import { getCurrentCreator } from "@/lib/current-creator";
+import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -10,24 +10,24 @@ import { getCreatorEarnings } from "@/lib/creator-payouts";
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 export default async function DashboardHome() {
-  const creator = await getCurrentCreator();
-  if (!creator) redirect("/sign-in");
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
 
-  const [[user], earnings] = await Promise.all([
-    db.select().from(users).where(eq(users.id, creator.profile.id)),
-    getCreatorEarnings(creator.profile.id),
+  const [[dbUser], earnings] = await Promise.all([
+    db.select().from(users).where(eq(users.id, user.id)),
+    getCreatorEarnings(user.id),
   ]);
   const completed = earnings.paid;
   const total = earnings.paidTotalCents;
   const supporters = earnings.supporters;
   const activeMemberships = earnings.activeMemberships.length;
-  const firstName = user?.name.split(" ")[0] || "creator";
+  const firstName = dbUser?.name.split(" ")[0] || "creator";
 
   return (
     <div className="dash-page">
       <div className="dash-heading">
         <div><p className="dash-overline">Your creator space</p><h1 className="dash-title">Good to see you, {firstName}.</h1><p className="dash-summary">Here’s how your community is showing up for you.</p></div>
-        <Link href={`/u/${user?.username}`} className="dash-action">View your page <ArrowRight size={14} /></Link>
+        <Link href={`/u/${dbUser?.username}`} className="dash-action">View your page <ArrowRight size={14} /></Link>
       </div>
 
       <section className="dash-goal-banner">
@@ -48,7 +48,7 @@ export default async function DashboardHome() {
             const name = donation.isAnonymous ? "Anonymous" : donation.supporterName || "A supporter";
             return <tr key={donation.id}><td><span className="dash-person"><i className="dash-person-avatar">{name.slice(0, 1).toUpperCase()}</i>{name}</span></td><td>{donation.message || "Sent you a little love"}</td><td>{new Date(donation.createdAt).toLocaleDateString("en", { month: "short", day: "numeric" })}</td><td><strong>{money(donation.amountCents)}</strong></td></tr>;
           })}
-        </tbody></table></div> : <div className="dash-empty"><Heart size={20} strokeWidth={1.5} /><strong>Your first supporter is just around the corner.</strong>Share your creator page to let your people know you’re here.<br /><Link href={`/u/${user?.username}`} className="dash-panel-link">Open your page <ArrowRight size={12} /></Link></div>}
+        </tbody></table></div> : <div className="dash-empty"><Heart size={20} strokeWidth={1.5} /><strong>Your first supporter is just around the corner.</strong>Share your creator page to let your people know you’re here.<br /><Link href={`/u/${dbUser?.username}`} className="dash-panel-link">Open your page <ArrowRight size={12} /></Link></div>}
       </section>
     </div>
   );

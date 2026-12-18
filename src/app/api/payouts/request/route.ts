@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentCreator } from "@/lib/current-creator";
+import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/db";
 import { payoutRequests, users } from "@/db/schema";
 import { getCreatorEarnings } from "@/lib/creator-payouts";
@@ -24,12 +24,12 @@ const schema = z.object({
  * transfer.completed / payout.completed webhooks flip it to paid.
  */
 export async function POST(req: NextRequest) {
-  const creator = await getCurrentCreator();
-  if (!creator) return NextResponse.json({ error: "Sign in to request a payout." }, { status: 401 });
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Sign in to request a payout." }, { status: 401 });
 
   try {
     const { amountCents, note } = schema.parse(await req.json());
-    const earnings = await getCreatorEarnings(creator.profile.id);
+    const earnings = await getCreatorEarnings(user.id);
     if (amountCents > earnings.availableCents) {
       return NextResponse.json(
         { error: `You have $${(earnings.availableCents / 100).toFixed(2)} available. Request $${amountCents / 100} or less.` },
@@ -39,10 +39,10 @@ export async function POST(req: NextRequest) {
 
     const [request] = await db
       .insert(payoutRequests)
-      .values({ creatorId: creator.profile.id, amountCents, note: note?.trim() || null, status: "requested" })
+      .values({ creatorId: user.id, amountCents, note: note?.trim() || null, status: "requested" })
       .returning({ id: payoutRequests.id });
 
-    const [me] = await db.select({ whopCompanyId: users.whopCompanyId }).from(users).where(eq(users.id, creator.profile.id));
+    const [me] = await db.select({ whopCompanyId: users.whopCompanyId }).from(users).where(eq(users.id, user.id));
     const destinationId = me?.whopCompanyId?.trim() || process.env.WHOP_PAYOUT_DESTINATION_ID?.trim() || "";
     const originId = process.env.WHOP_COMPANY_ID;
 

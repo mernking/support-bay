@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { getCurrentCreator } from "@/lib/current-creator";
+import { getCurrentUser } from "@/lib/auth";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
-  const creator = await getCurrentCreator();
-  if (!creator) redirect("/sign-in");
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
 
-  return <DashboardShell name={creator.profile.name} username={creator.profile.username}>{children}</DashboardShell>;
+  return <DashboardShell name={user.name} username={user.username}>{children}</DashboardShell>;
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentCreator } from "@/lib/current-creator";
+import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/db";
 import { memberships } from "@/db/schema";
 import { whop } from "@/lib/whop";
@@ -21,12 +21,12 @@ const schema = z.object({
  * cancel someone else's membership.
  */
 export async function POST(req: NextRequest) {
-  const creator = await getCurrentCreator();
-  if (!creator) return NextResponse.json({ error: "Sign in to manage your subscription." }, { status: 401 });
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Sign in to manage your subscription." }, { status: 401 });
 
   try {
     const { membershipId, mode, reason } = schema.parse(await req.json());
-    const email = creator.profile.email.toLowerCase();
+    const email = user.email.toLowerCase();
 
     const [membership] = await db
       .select()

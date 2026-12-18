@@ -1,4 +1,4 @@
-import { getCurrentCreator } from "@/lib/current-creator";
+import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/db";
 import { getCreatorEarnings } from "@/lib/creator-payouts";
 import { redirect } from "next/navigation";
@@ -6,10 +6,10 @@ import { redirect } from "next/navigation";
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 export default async function AnalyticsPage() {
-  const creator = await getCurrentCreator();
-  if (!creator) redirect("/sign-in");
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
 
-  const earnings = await getCreatorEarnings(creator.profile.id);
+  const earnings = await getCreatorEarnings(user.id);
   const completed = earnings.paid;
   const total = earnings.paidTotalCents;
   const activeMemberships = earnings.activeMemberships;

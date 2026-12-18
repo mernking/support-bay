@@ -1,4 +1,4 @@
-import { getCurrentCreator } from "@/lib/current-creator";
+import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { memberships } from "@/db/schema";
@@ -7,10 +7,10 @@ import { eq } from "drizzle-orm";
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 export default async function MembershipsPage() {
-  const creator = await getCurrentCreator();
-  if (!creator) redirect("/sign-in");
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
 
-  const all = await db.select().from(memberships).where(eq(memberships.creatorId, creator.profile.id)).orderBy(memberships.createdAt);
+  const all = await db.select().from(memberships).where(eq(memberships.creatorId, user.id)).orderBy(memberships.createdAt);
   const active = all.filter((membership) => membership.status === "active");
   const monthlyTotal = active.reduce((sum, membership) => sum + membership.amountCents, 0);
 

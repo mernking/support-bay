@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentCreator } from "@/lib/current-creator";
+import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/db";
 import { projects } from "@/db/schema";
 import { z } from "zod";
@@ -12,14 +12,14 @@ const projectSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const creator = await getCurrentCreator();
-  if (!creator) return NextResponse.json({ error: "Sign in to publish a project." }, { status: 401 });
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Sign in to publish a project." }, { status: 401 });
 
   try {
     const data = projectSchema.parse(await req.json());
     const [project] = await db
       .insert(projects)
-      .values({ creatorId: creator.profile.id, ...data })
+      .values({ creatorId: user.id, ...data })
       .returning({
         id: projects.id,
         title: projects.title,

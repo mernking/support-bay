@@ -4,19 +4,19 @@ import { ArrowLeft, Heart } from "lucide-react";
 import { db } from "@/db";
 import { memberships, users } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
-import { getCurrentCreator } from "@/lib/current-creator";
+import { getCurrentUser } from "@/lib/auth";
 import { CancelSubscriptionButton } from "@/components/profile/cancel-subscription-button";
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 export default async function SubscriptionPage() {
-  const creator = await getCurrentCreator();
-  if (!creator) redirect("/sign-in");
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
 
   const mine = await db
     .select()
     .from(memberships)
-    .where(eq(memberships.supporterEmail, creator.profile.email.toLowerCase()))
+    .where(eq(memberships.supporterEmail, user.email.toLowerCase()))
     .orderBy(desc(memberships.createdAt));
 
   const creators = mine.length

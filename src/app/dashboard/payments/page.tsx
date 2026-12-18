@@ -1,4 +1,4 @@
-import { getCurrentCreator } from "@/lib/current-creator";
+import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { getCreatorEarnings } from "@/lib/creator-payouts";
 import { PayoutRequestForm } from "@/components/dashboard/payout-request-form";
@@ -7,9 +7,9 @@ const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const statusLabel: Record<string, string> = { requested: "Requested", processing: "Processing in Whop", paid: "Paid out", failed: "Failed" };
 
 export default async function PaymentsPage() {
-  const creator = await getCurrentCreator();
-  if (!creator) redirect("/sign-in");
-  const earnings = await getCreatorEarnings(creator.profile.id);
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
+  const earnings = await getCreatorEarnings(user.id);
 
   return (
     <div className="dash-page">
