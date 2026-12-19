@@ -721,14 +721,30 @@ a {
     .site-shell {
         padding: 0 5%;
     }
-    .hero {
-        gap: 0;
+    .topbar {
+        padding: 0 4%;
     }
-    .hero h1 {
-        font-size: 56px;
+    .nav-links {
+        display: none;
+    }
+    .nav-actions {
+        gap: 16px;
+        margin-left: 0;
+    }
+    .hero {
+        grid-template-columns: 1fr;
+        gap: 20px;
+        padding: 70px 0 40px;
+        min-height: auto;
     }
     .hero-art {
-        transform: scale(0.9);
+        display: none;
+    }
+    .hero h1 {
+        font-size: 52px;
+    }
+    .hero-description {
+        max-width: 100%;
     }
     .proof-strip {
         gap: 14px;
@@ -743,6 +759,21 @@ a {
         gap: 7%;
         padding-left: 2%;
         padding-right: 2%;
+    }
+    .bottom-cta {
+        padding: 30px 24px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 20px;
+        min-height: 0;
+    }
+    .bottom-cta .button-light {
+        align-self: flex-start;
+    }
+    .cta-spark {
+        right: 20px;
+        top: 15px;
+        font-size: 18px;
     }
 }
 @media (max-width: 720px) {
