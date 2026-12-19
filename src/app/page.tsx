@@ -1,10 +1,10 @@
 import Link from "next/link";
+import TopBarAds from "@/components/ads/TopBarAds";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronRight, Heart, Play, Sparkles } from "lucide-react";
 
 const features = [
   { icon: Heart, title: "One-time support", text: "A simple way for your audience to say thanks, whenever inspiration strikes." },
   { icon: Sparkles, title: "Monthly memberships", text: "Turn your closest supporters into a steady, reliable community." },
-  { icon: ArrowUpRight, title: "Goals that move you", text: "Make the next big idea tangible with a live progress bar." },
 ];
 
 export default function Home() {
@@ -16,6 +16,7 @@ export default function Home() {
         <div className="nav-actions"><Link href="/sign-in" className="login-link">Log in</Link><Link href="/sign-up" className="button button-dark button-small">Create your page <ArrowRight size={15} /></Link></div>
         <Link href="/sign-up" className="mobile-cta" aria-label="Create your page"><ArrowRight size={18} /></Link>
       </nav>
+      <TopBarAds />
 
       <section className="hero">
         <div className="hero-copy">

@@ -5,9 +5,10 @@ import type { ReactNode } from "react";
 type AuthShellProps = {
   children: ReactNode;
   mode: "login" | "signup";
+  ads?: ReactNode;
 };
 
-export function AuthShell({ children, mode }: AuthShellProps) {
+export function AuthShell({ children, mode, ads }: AuthShellProps) {
   const isSignup = mode === "signup";
 
   return (
@@ -42,6 +43,7 @@ export function AuthShell({ children, mode }: AuthShellProps) {
             <h2>Good work grows<br />with good people.</h2>
             <p>Make a home for your work. Let the people who love it help you make more.</p>
           </div>
+          {ads && <div className="auth-aside-ads">{ads}</div>}
           <div className="auth-preview" aria-label="Preview of a creator receiving support">
             <div className="auth-preview-card">
               <div className="auth-preview-cover"><span /><i>STUDIO NOTES</i></div>
