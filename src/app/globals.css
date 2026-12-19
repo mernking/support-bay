@@ -32,7 +32,9 @@ a {
     text-decoration: none;
 }
 .site-shell {
+    width: 100%;
     max-width: 1440px;
+    min-width: 0;
     margin: 0 auto;
     padding: 0 7.3%;
 }
@@ -118,13 +120,14 @@ a {
 }
 .hero {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 3%;
     align-items: center;
     padding: 75px 0 77px;
     min-height: 585px;
 }
 .hero-copy {
+    min-width: 0;
     padding: 0 0 3px 3px;
 }
 .eyebrow,
@@ -233,6 +236,7 @@ a {
     color: #657044;
 }
 .hero-art {
+    min-width: 0;
     min-height: 475px;
     position: relative;
     display: flex;
@@ -245,17 +249,17 @@ a {
     border: 1px solid #e9e8df;
 }
 .orbit-one {
-    width: 435px;
-    height: 435px;
+    width: min(435px, 88%);
+    aspect-ratio: 1;
 }
 .orbit-two {
-    width: 366px;
-    height: 366px;
+    width: min(366px, 73%);
+    aspect-ratio: 1;
     border-style: dashed;
     opacity: 0.8;
 }
 .creator-card {
-    width: 300px;
+    width: min(300px, 84%);
     position: relative;
     z-index: 2;
     background: white;
@@ -551,9 +555,16 @@ a {
 }
 .feature-section {
     display: grid;
-    grid-template-columns: 0.9fr 1.1fr;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
     gap: 12%;
     padding: 102px 4% 112px;
+}
+.section-intro,
+.feature-list {
+    min-width: 0;
+}
+.feature-card > div {
+    min-width: 0;
 }
 .section-kicker {
     font-size: 9px;
@@ -721,9 +732,6 @@ a {
     .site-shell {
         padding: 0 5%;
     }
-    .topbar {
-        padding: 0 4%;
-    }
     .nav-links {
         display: none;
     }
@@ -738,15 +746,20 @@ a {
         min-height: auto;
     }
     .hero-art {
-        display: none;
+        display: flex;
+        width: 100%;
+        max-width: 560px;
+        min-height: 450px;
+        margin: 24px auto 0;
     }
     .hero h1 {
         font-size: 52px;
     }
     .hero-description {
-        max-width: 100%;
+        max-width: 560px;
     }
     .proof-strip {
+        flex-wrap: wrap;
         gap: 14px;
     }
     .proof-label {
@@ -783,8 +796,17 @@ a {
     .topbar {
         height: 68px;
     }
-    .nav-links,
+    .nav-links {
+        display: none;
+    }
+    .topbar {
+        gap: 14px;
+    }
     .nav-actions {
+        display: flex;
+        margin-left: auto;
+    }
+    .nav-actions .button {
         display: none;
     }
     .mobile-cta {
@@ -816,27 +838,27 @@ a {
     .hero-note {
         margin-top: 28px;
     }
+    .hero-actions {
+        flex-wrap: wrap;
+    }
     .hero-art {
-        display: none;
-    }
-    .orbit-one {
-        width: 390px;
-        height: 390px;
-    }
-    .orbit-two {
-        width: 325px;
-        height: 325px;
-    }
-    .creator-card {
-        width: 285px;
+        display: flex;
+        width: 100%;
+        max-width: 480px;
+        min-height: 415px;
+        margin-top: 14px;
+        padding-bottom: 36px;
     }
     .float-note {
         left: 0;
-        top: 76px;
+        top: 68px;
     }
     .float-member {
-        right: -1px;
-        bottom: 53px;
+        right: 0;
+        bottom: 46px;
+    }
+    .art-caption {
+        right: 0;
     }
     .proof-strip {
         padding: 20px 0;
@@ -853,6 +875,7 @@ a {
     .proof-item {
         width: calc(50% - 12px);
         font-size: 9px;
+        white-space: normal;
     }
     .proof-arrow {
         display: none;
@@ -908,7 +931,7 @@ a {
 }
 @media (max-width: 390px) {
     .hero h1 {
-        font-size: 45px;
+        font-size: clamp(38px, 11.5vw, 45px);
     }
     .hero-actions {
         gap: 15px;
@@ -920,9 +943,18 @@ a {
         font-size: 10px;
     }
     .hero-art {
-        transform: scale(0.83);
-        margin-left: -25px;
-        margin-right: -25px;
+        min-height: 395px;
+    }
+    .float-note {
+        top: 58px;
+    }
+    .float-member {
+        bottom: 30px;
+        padding: 8px 10px;
+        gap: 6px;
+    }
+    .float-member > svg {
+        display: none;
     }
     .proof-item {
         font-size: 8px;
