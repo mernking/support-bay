@@ -45,9 +45,9 @@ export function SupportForm({ creatorId, creatorName, projectId, allowMembership
         <button type="button" className={membership ? "is-selected" : ""} onClick={() => setMembership(true)}>Monthly</button>
       </div>}
       <p className="creator-form-label">Choose an amount</p>
-      <div className="creator-amounts">{amounts.map((value) => <button type="button" className={amount === String(value) ? "is-selected" : ""} key={value} onClick={() => setAmount(String(value))}>${value}</button>)}
-        <label className={`creator-custom-amount${!amounts.includes(Number(amount)) ? " is-selected" : ""}`}><span>$</span><input type="number" min="1" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} aria-label="Custom support amount in US dollars" /></label>
-      </div>
+      <div className="creator-amounts">{amounts.map((value) => <button type="button" className={amount === String(value) ? "is-selected" : ""} key={value} onClick={() => setAmount(String(value))}>${value}</button>)}</div>
+      <label className="creator-form-label" htmlFor="support-custom-amount">Or enter your own amount</label>
+      <label className={`creator-custom-amount${!amounts.includes(Number(amount)) ? " is-selected" : ""}`}><span>$</span><input id="support-custom-amount" type="number" min="1" step="0.01" placeholder="Type your amount" value={amount} onChange={(event) => setAmount(event.target.value)} aria-label="Custom support amount in US dollars" /></label>
       <label className="creator-form-label" htmlFor="support-message">Leave a note <span>Optional</span></label>
       <textarea id="support-message" className="creator-message-input" value={message} onChange={(event) => setMessage(event.target.value)} maxLength={500} placeholder={`Send ${creatorName.split(" ")[0]} a little encouragement…`} />
       <label className="creator-anonymous"><input type="checkbox" checked={anonymous} onChange={(event) => setAnonymous(event.target.checked)} /><span>Keep my support anonymous</span></label>

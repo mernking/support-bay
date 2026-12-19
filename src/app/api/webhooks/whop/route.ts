@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { donations, users, memberships, projects, payoutRequests } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { unwrapWebhook } from "@whop/sdk/helpers";
 
 /**
@@ -19,15 +19,54 @@ function webhookSecret() {
 function payerOf(payment: any) {
   const user = payment.user ?? payment.customer ?? payment.buyer ?? {};
   return {
-    email: user.email ?? payment.email ?? payment.customer_email ?? null,
+    email: user.email ?? payment.customer_email ?? payment.email ?? null,
     name: user.name ?? user.username ?? payment.name ?? null,
-    userId: user.id ?? payment.user_id ?? null,
+    userId: user.id ?? payment.user_id ?? payment.member_id ?? null,
   };
+}
+
+/**
+ * Whop has shipped two payload shapes:
+ * - New API: amounts are Money objects ({ amount: "10.00" }) in MAJOR units.
+ * - Classic API: a plain numeric `amount`, where integers are already cents
+ *   (a fractional number is treated as major units).
+ * Returns cents, or null when the value carries no amount.
+ */
+function moneyToCents(value: any): number | null {
+  if (value && typeof value === "object") {
+    const raw = value.amount;
+    if (raw == null || raw === "") return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.round(n * 100) : null;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return Number.isInteger(value) ? Math.round(value) : Math.round(value * 100);
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.round(n * 100) : null;
+  }
+  return null;
+}
+
+function paymentAmountCents(data: any): number {
+  return (
+    moneyToCents(data.total) ??
+    moneyToCents(data.presentment_total) ??
+    moneyToCents(data.usd_total) ??
+    moneyToCents(data.subtotal) ??
+    moneyToCents(data.amount) ??
+    0
+  );
+}
+
+function membershipIdOf(data: any): string | null {
+  return data.membership_id ?? data.membershipId ?? data.membership?.id ?? null;
 }
 
 async function upsertMembershipFromPayment(args: { creatorId: string; payment: any; metadata: Record<string, any>; amountCents: number }) {
   const { creatorId, payment, metadata, amountCents } = args;
-  const whopMembershipId = payment.membership_id ?? payment.membershipId ?? payment.membership?.id ?? null;
+  const whopMembershipId = membershipIdOf(payment);
   const payer = payerOf(payment);
   if (!whopMembershipId) return;
   await db
@@ -70,10 +109,20 @@ export async function POST(req: NextRequest) {
 
   if (type === "payment.succeeded") {
     const metadata: Record<string, any> = data.metadata ?? {};
-    const creatorId: string | undefined = metadata.creatorId;
-    const amountCents = Math.round(Number(data.amount ?? 0) * 100);
+    const amountCents = paymentAmountCents(data);
     const payer = payerOf(data);
-    const isMembershipPayment = metadata.kind === "membership" || Boolean(data.membership_id || data.membershipId || data.membership?.id);
+    const whopMembershipId = membershipIdOf(data);
+    const isMembershipPayment = metadata.kind === "membership" || Boolean(whopMembershipId) || String(data.billing_reason ?? "").startsWith("subscription");
+    // Renewal charges may not carry the original checkout metadata; resolve
+    // the creator from the membership we recorded when it started.
+    let creatorId: string | undefined = metadata.creatorId;
+    if (!creatorId && whopMembershipId) {
+      const [known] = await db
+        .select({ creatorId: memberships.creatorId })
+        .from(memberships)
+        .where(eq(memberships.whopMembershipId, whopMembershipId));
+      creatorId = known?.creatorId;
+    }
 
     if (creatorId && amountCents > 0) {
       const [creator] = await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, creatorId));
@@ -95,8 +144,8 @@ export async function POST(req: NextRequest) {
             supporterUserId: payer.userId ? String(payer.userId) : null,
             amountCents,
             message: metadata.message ?? null,
-            whopPaymentId: data.id ?? null,
-            whopMembershipId: data.membership_id ?? data.membershipId ?? data.membership?.id ?? null,
+            whopPaymentId: data.id ?? event.id ?? null,
+            whopMembershipId,
             paymentType: isMembershipPayment ? "membership" : "donation",
             status: "completed",
             validatedAt: new Date(),
@@ -130,7 +179,7 @@ export async function POST(req: NextRequest) {
           creatorId,
           supporterEmail: payer.email ?? "unknown",
           tier: metadata.tier ?? "Monthly Support",
-          amountCents: Math.round(Number(data.amount ?? 0) * 100),
+          amountCents: moneyToCents(data.initial_price) ?? moneyToCents(data.renewal_price) ?? moneyToCents(data.amount) ?? 0,
           whopMembershipId: data.id,
           status: "active",
           cancelAtPeriodEnd: Boolean((data as any).cancel_at_period_end),
@@ -169,6 +218,40 @@ export async function POST(req: NextRequest) {
     if (whopId) {
       const [match] = await db.select({ id: payoutRequests.id }).from(payoutRequests).where(eq(payoutRequests.whopTransferId, whopId));
       if (match) await db.update(payoutRequests).set({ status: "requested", updatedAt: new Date() }).where(eq(payoutRequests.id, match.id));
+    }
+    return NextResponse.json({ received: true });
+  }
+
+  // Full refunds reverse the ledger row and goal counters exactly once
+  // (guarded on the completed -> refunded transition). Partial refunds
+  // leave the row completed; Whop reports them via refunded_amount.
+  if (type === "payment.updated" || type === "payment.refunded") {
+    const substatus = String(data.substatus ?? "");
+    const refundedCents = moneyToCents(data.refunded_amount) ?? moneyToCents(data.presentment_refunded_amount);
+    const totalCents = paymentAmountCents(data);
+    const isFullRefund =
+      type === "payment.refunded" ||
+      substatus === "refunded" ||
+      substatus === "auto_refunded" ||
+      (refundedCents != null && totalCents > 0 && refundedCents >= totalCents);
+    if (isFullRefund && data.id) {
+      const [donation] = await db
+        .select({ id: donations.id, creatorId: donations.creatorId, projectId: donations.projectId, amountCents: donations.amountCents })
+        .from(donations)
+        .where(eq(donations.whopPaymentId, data.id));
+      if (donation) {
+        const [transitioned] = await db
+          .update(donations)
+          .set({ status: "refunded" })
+          .where(and(eq(donations.id, donation.id), eq(donations.status, "completed")))
+          .returning({ id: donations.id });
+        if (transitioned) {
+          await db.update(users).set({ goalCurrent: sql`greatest(coalesce(${users.goalCurrent}, 0) - ${donation.amountCents}, 0)` }).where(eq(users.id, donation.creatorId));
+          if (donation.projectId) {
+            await db.update(projects).set({ goalCurrent: sql`greatest(coalesce(${projects.goalCurrent}, 0) - ${donation.amountCents}, 0)` }).where(eq(projects.id, donation.projectId));
+          }
+        }
+      }
     }
     return NextResponse.json({ received: true });
   }

@@ -2608,7 +2608,7 @@ a {
 }
 .creator-amounts {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
 }
 .creator-amounts > button,
@@ -2632,12 +2632,15 @@ a {
     font-weight: 650;
 }
 .creator-custom-amount {
-    gap: 2px;
-    padding: 0 5px;
+    height: 40px;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 0 12px;
     cursor: text;
 }
 .creator-custom-amount span {
     color: #96988f;
+    font-size: 11px;
 }
 .creator-custom-amount input {
     width: 100%;
@@ -2646,7 +2649,10 @@ a {
     outline: none;
     background: transparent;
     color: #55574f;
-    font-size: 9px;
+    font-size: 12px;
+}
+.creator-custom-amount input::placeholder {
+    color: #a1a198;
 }
 .creator-message-input {
     width: 100%;
@@ -3154,6 +3160,7 @@ a {
 }
 .topbar-ads-track {
     display: flex;
+    width: max-content;
     height: 100%;
     align-items: center;
     white-space: nowrap;
