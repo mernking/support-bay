@@ -48,6 +48,7 @@ export const donations = pgTable("donations", {
   supporterName: varchar("supporter_name", { length: 100 }),
   supporterUserId: text("supporter_user_id"),
   amountCents: integer("amount_cents").notNull(),
+  refundedCents: integer("refunded_cents").default(0).notNull(),
   message: text("message"),
   whopPaymentId: text("whop_payment_id").unique(),
   status: varchar("status", { length: 20 }).default("pending").notNull(),

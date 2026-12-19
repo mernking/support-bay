@@ -17,8 +17,9 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
     db.select().from(donations).where(eq(donations.creatorId, creator.id)).orderBy(desc(donations.createdAt)).limit(20),
     db.select().from(projects).where(eq(projects.creatorId, creator.id)).orderBy(desc(projects.createdAt)),
   ]);
-  const recent = allRecent.filter((donation) => donation.status === "completed").slice(0, 8);
-  const supporters = new Set(allRecent.filter((donation) => donation.status === "completed").map((donation) => donation.supporterEmail).filter(Boolean)).size;
+  const paidDonations = allRecent.filter((donation) => donation.status === "completed" || donation.status === "partially_refunded");
+  const recent = paidDonations.slice(0, 8);
+  const supporters = new Set(paidDonations.map((donation) => donation.supporterEmail).filter(Boolean)).size;
   const goalCurrent = creator.goalCurrent ?? 0;
   const progress = creator.goalTarget ? Math.min(100, Math.round((goalCurrent / creator.goalTarget) * 100)) : 0;
 
@@ -60,7 +61,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ slug: 
             <section className="creator-recent-card"><div className="creator-section-heading"><div><span className="creator-section-kicker">KIND WORDS, KIND PEOPLE</span><h2>Recent supporters</h2></div><span className="creator-supporter-count">{supporters} total</span></div>
               {recent.length ? <ul className="creator-supporter-list">{recent.map((donation) => {
                 const name = donation.isAnonymous ? "A kind human" : donation.supporterName || "A supporter";
-                return <li key={donation.id}><span className="creator-supporter-avatar">{donation.isAnonymous ? <Heart size={14} fill="currentColor" /> : name.slice(0, 1).toUpperCase()}</span><span className="creator-supporter-copy"><strong>{name}</strong><small>{donation.message || "Sent a little love"}</small></span><span className="creator-supporter-amount">{money(donation.amountCents)}</span></li>;
+                return <li key={donation.id}><span className="creator-supporter-avatar">{donation.isAnonymous ? <Heart size={14} fill="currentColor" /> : name.slice(0, 1).toUpperCase()}</span><span className="creator-supporter-copy"><strong>{name}</strong><small>{donation.message || "Sent a little love"}</small></span><span className="creator-supporter-amount">{money(Math.max(0, donation.amountCents - (donation.refundedCents ?? 0)))}</span></li>;
               })}</ul> : <p className="creator-empty-support">Be the first to leave a little encouragement.</p>}
             </section>
           </div>

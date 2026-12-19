@@ -4,7 +4,11 @@ import { donations, memberships, payoutRequests } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 
 /** Statuses treated as money actually received. Renewal payments land here via payment.succeeded. */
-export const PAID_STATUSES = ["completed", "paid", "succeeded", "complete"] as const;
+export const PAID_STATUSES = ["completed", "paid", "succeeded", "complete", "partially_refunded"] as const;
+
+/** Money still kept from a donation after any refunds/clawbacks. */
+export const netDonationCents = (d: { amountCents: number; refundedCents?: number | null }) =>
+  Math.max(0, d.amountCents - (d.refundedCents ?? 0));
 
 export async function getCreatorEarnings(creatorId: string) {
   const [allDonations, allMemberships, requests] = await Promise.all([
@@ -14,7 +18,7 @@ export async function getCreatorEarnings(creatorId: string) {
   ]);
 
   const paid = allDonations.filter((d) => (PAID_STATUSES as readonly string[]).includes(d.status));
-  const paidTotalCents = paid.reduce((sum, d) => sum + d.amountCents, 0);
+  const paidTotalCents = paid.reduce((sum, d) => sum + netDonationCents(d), 0);
   const requestedTotalCents = requests
     .filter((r) => r.status === "requested" || r.status === "processing")
     .reduce((sum, r) => sum + r.amountCents, 0);

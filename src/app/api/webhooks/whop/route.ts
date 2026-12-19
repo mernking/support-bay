@@ -64,6 +64,41 @@ function membershipIdOf(data: any): string | null {
   return data.membership_id ?? data.membershipId ?? data.membership?.id ?? null;
 }
 
+/**
+ * Reverses money on a recorded donation: applies the delta between the
+ * refund total Whop reports so far and what we have already reversed, so
+ * partial refunds accumulate correctly and redeliveries are no-ops.
+ * A dispute clawback reverses whatever is left. Goal counters only move
+ * by the newly reversed delta.
+ */
+async function applyDonationReversal(args: { whopPaymentId: string; refundedTotalCents: number | null; clawback: boolean }) {
+  const [donation] = await db
+    .select({ id: donations.id, creatorId: donations.creatorId, projectId: donations.projectId, amountCents: donations.amountCents, refundedCents: donations.refundedCents, status: donations.status })
+    .from(donations)
+    .where(eq(donations.whopPaymentId, args.whopPaymentId));
+  if (!donation || donation.status === "refunded" || donation.status === "dispute_lost") return;
+
+  const current = donation.refundedCents ?? 0;
+  const target = args.clawback
+    ? donation.amountCents
+    : Math.min(Math.max(args.refundedTotalCents ?? current, current), donation.amountCents);
+  const delta = target - current;
+  if (delta <= 0) return;
+
+  const status = target >= donation.amountCents ? (args.clawback ? "dispute_lost" : "refunded") : "partially_refunded";
+  const [updated] = await db
+    .update(donations)
+    .set({ refundedCents: target, status })
+    .where(and(eq(donations.id, donation.id), eq(donations.status, donation.status)))
+    .returning({ id: donations.id });
+  if (!updated) return;
+
+  await db.update(users).set({ goalCurrent: sql`greatest(coalesce(${users.goalCurrent}, 0) - ${delta}, 0)` }).where(eq(users.id, donation.creatorId));
+  if (donation.projectId) {
+    await db.update(projects).set({ goalCurrent: sql`greatest(coalesce(${projects.goalCurrent}, 0) - ${delta}, 0)` }).where(eq(projects.id, donation.projectId));
+  }
+}
+
 async function upsertMembershipFromPayment(args: { creatorId: string; payment: any; metadata: Record<string, any>; amountCents: number }) {
   const { creatorId, payment, metadata, amountCents } = args;
   const whopMembershipId = membershipIdOf(payment);
@@ -222,36 +257,31 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true });
   }
 
-  // Full refunds reverse the ledger row and goal counters exactly once
-  // (guarded on the completed -> refunded transition). Partial refunds
-  // leave the row completed; Whop reports them via refunded_amount.
+  // Refunds (full or partial) and dispute losses reverse money on the
+  // ledger row. Whop reports the refund total so far via refunded_amount;
+  // applyDonationReversal subtracts what was already reversed.
   if (type === "payment.updated" || type === "payment.refunded") {
     const substatus = String(data.substatus ?? "");
-    const refundedCents = moneyToCents(data.refunded_amount) ?? moneyToCents(data.presentment_refunded_amount);
-    const totalCents = paymentAmountCents(data);
-    const isFullRefund =
-      type === "payment.refunded" ||
-      substatus === "refunded" ||
-      substatus === "auto_refunded" ||
-      (refundedCents != null && totalCents > 0 && refundedCents >= totalCents);
-    if (isFullRefund && data.id) {
-      const [donation] = await db
-        .select({ id: donations.id, creatorId: donations.creatorId, projectId: donations.projectId, amountCents: donations.amountCents })
-        .from(donations)
-        .where(eq(donations.whopPaymentId, data.id));
-      if (donation) {
-        const [transitioned] = await db
-          .update(donations)
-          .set({ status: "refunded" })
-          .where(and(eq(donations.id, donation.id), eq(donations.status, "completed")))
-          .returning({ id: donations.id });
-        if (transitioned) {
-          await db.update(users).set({ goalCurrent: sql`greatest(coalesce(${users.goalCurrent}, 0) - ${donation.amountCents}, 0)` }).where(eq(users.id, donation.creatorId));
-          if (donation.projectId) {
-            await db.update(projects).set({ goalCurrent: sql`greatest(coalesce(${projects.goalCurrent}, 0) - ${donation.amountCents}, 0)` }).where(eq(projects.id, donation.projectId));
-          }
-        }
-      }
+    const reportedRefunded = moneyToCents(data.refunded_amount) ?? moneyToCents(data.presentment_refunded_amount);
+    const clawback = substatus === "dispute_lost" || substatus === "resolution_lost";
+    const fullSignal = type === "payment.refunded" || substatus === "refunded" || substatus === "auto_refunded";
+    if (data.id && (clawback || fullSignal || reportedRefunded != null)) {
+      await applyDonationReversal({
+        whopPaymentId: String(data.id),
+        refundedTotalCents: clawback ? null : (reportedRefunded ?? (fullSignal ? Number.MAX_SAFE_INTEGER : null)),
+        clawback,
+      });
+    }
+    return NextResponse.json({ received: true });
+  }
+
+  // Disputes only move money when they are lost ("prevented" settles like
+  // "lost"); won/open disputes leave the ledger untouched.
+  if (type === "dispute.updated" || type === "dispute.created") {
+    const disputeStatus = String(data.status ?? "");
+    const payId = data.payment?.id ?? data.payment_id ?? data.paymentId ?? null;
+    if (payId && (disputeStatus === "lost" || disputeStatus === "prevented")) {
+      await applyDonationReversal({ whopPaymentId: String(payId), refundedTotalCents: null, clawback: true });
     }
     return NextResponse.json({ received: true });
   }
